@@ -30,6 +30,29 @@
 
 ---
 
+## W skrócie
+
+| Krok | Co się dzieje |
+|:---:|---|
+| **1** | Uruchamiasz Kodopolis. W pasku menu (Mac) albo w zasobniku (Windows) pojawia się ikona z budynkami. |
+| **2** | Wpisujesz login z GitHuba, np. `torvalds`. Aplikacja pobiera jego publiczne repozytoria i liczy kod. |
+| **3** | Na pulpicie, pod ikonami, wyrasta miasto. Kamera powoli krąży, a najczęściej zmieniane pliki świecą na czerwono. |
+
+Wszystkie ustawienia są w menu. Nie ma żadnego okna aplikacji.
+
+## Spis treści
+
+- [Co potrafi](#-co-potrafi)
+- [Pobierz](#-pobierz)
+- [Menu](#-menu)
+- [Jak to liczy](#-jak-to-liczy)
+- [Jak działa tapeta](#️-jak-działa-tapeta)
+- [Budowanie ze źródeł](#budowanie-ze-źródeł)
+- [Struktura](#struktura)
+- [Odinstalowanie](#odinstalowanie)
+- [Prywatność](#prywatność)
+- [Licencja](#licencja)
+
 ## ✨ Co potrafi
 
 | | Funkcja | Opis |
