@@ -6,7 +6,10 @@ if sys.platform not in ("darwin", "win32"):
     sys.exit("Kodopolis działa na macOS i Windowsie.")
 
 if os.environ.get("SMOKE_TEST"):  # CI: czy spakowana aplikacja ma wszystkie moduły i pliki strony
+    import certifi
     import dulwich.porcelain  # noqa: F401
+
+    import kodopolis.updates  # noqa: F401
 
     from kodopolis import __version__
     from kodopolis.core import WEB_DIR, Core
@@ -24,6 +27,8 @@ if os.environ.get("SMOKE_TEST"):  # CI: czy spakowana aplikacja ma wszystkie mod
         import webview  # noqa: F401
 
         import kodopolis.win  # noqa: F401
+    if not os.path.exists(certifi.where()):
+        sys.exit("Brak certyfikatów certifi (sprawdzanie aktualizacji)")
     build_city("test", [])
     print("Kodopolis", __version__, "OK")
     sys.exit(0)
