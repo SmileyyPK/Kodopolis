@@ -63,7 +63,7 @@ Wszystkie ustawienia są w menu. Nie ma żadnego okna aplikacji.
 | 🖼️ | **Animowana tapeta** | Miasto żyje na pulpicie, pod ikonami: kamera powoli krąży, okna świecą, a po odświeżeniu budynki wyrastają po kolei. |
 | 🍎 | **Menu w pasku menu** | Na Macu wszystko ustawiasz z ikony w prawym górnym rogu, bez żadnego okna. Na Windowsie z ikony w zasobniku obok zegara. |
 | 🎨 | **Trzy style** | Noc (czerń i czerwień, jak na stronie), Neon i Mono. |
-| 🖥️ | **Kilka monitorów** | Tapeta pojawia się na każdym ekranie (na Macu także na każdym biurku). |
+| 🖥️ | **Kilka monitorów** | Wybierasz, gdzie ma być tapeta: na głównym monitorze, na jednym konkretnym albo na wszystkich (na Macu także na każdym biurku). |
 | 🚀 | **Start przy logowaniu** | Jeden przełącznik w menu. |
 | 🔔 | **Powiadomienie o aktualizacji** | Przy starcie i raz na dobę sprawdza na GitHubie, czy jest nowa wersja. Gdy jest, mówi o tym, a w menu pojawia się **Pobierz nową wersję**. |
 | 🔋 | **Oszczędnie** | Domyślnie 30 klatek na sekundę, wyłączona tapeta niczego nie rysuje, a repozytoria są pobierane od nowa tylko po zmianach. |
@@ -101,6 +101,7 @@ z WebView2, który jest wbudowany w Windows 10 i 11.
 | **Nazwy dzielnic** | Podpisy z nazwą repozytorium, liczbą plików i linii. |
 | **Uwzględniaj forki** | Czy dołączać rozwidlone repozytoria. |
 | **Pokazuj tapetę** | Chowa i pokazuje tapetę bez zamykania aplikacji. |
+| **Monitor z tapetą** | Widać tylko przy kilku monitorach: główny, wybrany albo wszystkie. Odłączony monitor → tapeta wraca na główny. |
 | **Podgląd w oknie** | To samo miasto w zwykłym oknie. |
 | **Token GitHub…** | Opcjonalny, dla większego limitu zapytań (patrz niżej). |
 | **Uruchamiaj przy logowaniu** | Start razem z systemem. |
@@ -133,7 +134,7 @@ Token zostaje na Twoim komputerze i nigdy nie trafia do strony z miastem.
 
 | | macOS | Windows |
 |---|---|---|
-| Okno tapety | `NSWindow` na poziomie pulpitu (pod ikonami Findera), na każdym monitorze i biurku | okno WebView2 przypięte pod ikony pulpitu (warstwa `WorkerW`, także w Windows 11 24H2) |
+| Okno tapety | `NSWindow` na poziomie pulpitu (pod ikonami Findera), na wybranych monitorach i każdym biurku | okno WebView2 przypięte pod ikony pulpitu (warstwa `WorkerW`, także w Windows 11 24H2) na prostokącie wybranych monitorów; co 3 s sprawdza, czy nadal jest na miejscu (restart Eksploratora, zmiana monitorów) |
 | Silnik strony | WKWebView (Safari) | WebView2 (Edge) przez [pywebview](https://pywebview.flowrl.com/) |
 | Menu | `NSStatusItem` w pasku menu | ikona w zasobniku ([pystray](https://github.com/moses-palmer/pystray)) |
 | Start przy logowaniu | agent w `~/Library/LaunchAgents` | klucz `Run` w rejestrze użytkownika |
