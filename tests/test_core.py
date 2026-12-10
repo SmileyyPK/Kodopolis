@@ -6,7 +6,7 @@ import urllib.request
 import pytest
 
 from kodopolis.analyze import FileStat, RepoStats
-from kodopolis.core import Core, Settings
+from kodopolis.core import Core, Monitor, Settings, bounding_box, monitor_choices, pick_monitors
 from kodopolis.github import GitHubError, RepoInfo
 
 
@@ -133,3 +133,39 @@ def test_manual_update_check_reports_up_to_date(tmp_path, monkeypatch):
     core.check_updates(manual=True)
     assert core.update_release is None
     assert "najnowszą" in core.update_notice[1]
+
+
+LEFT = Monitor("\\\\.\\DISPLAY2", "Monitor 2", -1920, 0, 1920, 1080)
+MAIN = Monitor("\\\\.\\DISPLAY1", "Monitor 1", 0, 0, 2560, 1440, primary=True)
+
+
+def test_pick_monitors():
+    screens = [MAIN, LEFT]
+    assert pick_monitors(screens, "main") == [MAIN]
+    assert pick_monitors(screens, LEFT.id) == [LEFT]
+    assert pick_monitors(screens, "all") == screens
+    assert pick_monitors(screens, "\\\\.\\DISPLAY9") == [MAIN]  # odłączony monitor → główny
+    assert pick_monitors([LEFT], "main") == [LEFT]  # bez oznaczonego głównego → pierwszy
+    assert pick_monitors([], "all") == []
+
+
+def test_bounding_box_spans_monitors_left_of_main():
+    assert bounding_box([MAIN]) == (0, 0, 2560, 1440)
+    assert bounding_box([MAIN, LEFT]) == (-1920, 0, 4480, 1440)
+
+
+def test_monitor_choices_labels():
+    twin = Monitor("b", "DELL", 1920, 0, 1920, 1080)
+    options = monitor_choices([Monitor("a", "DELL", 0, 0, 1920, 1080, primary=True), twin])
+    assert list(options) == ["main", "a", "b", "all"]
+    assert options["a"] == "DELL (1920×1080, główny)" and options["b"] == "DELL (1920×1080)"
+    same = monitor_choices([Monitor("a", "DELL", 0, 0, 1920, 1080), Monitor("b", "DELL", 1920, 0, 1920, 1080)])
+    assert same["b"].endswith("#2")
+
+
+def test_monitor_setting_saved(tmp_path):
+    path = tmp_path / "s.json"
+    s = Settings(monitor="\\\\.\\DISPLAY2")
+    s.save(path)
+    assert Settings.load(path).monitor == "\\\\.\\DISPLAY2"
+    assert Settings.load(tmp_path / "brak.json").monitor == "main"

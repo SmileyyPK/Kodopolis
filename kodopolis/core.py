@@ -29,6 +29,50 @@ SPEEDS = {"stop": "Zatrzymana", "slow": "Wolno", "normal": "Normalnie", "fast": 
 HEIGHTS = {"low": "Niskie", "normal": "Normalne", "high": "Wysokie"}
 REPO_LIMITS = {10: "10", 25: "25", 50: "50", 0: "Wszystkie"}
 FPS = {30: "30 kl./s (oszczędnie)", 60: "60 kl./s (płynnie)"}
+MAIN_MONITOR, ALL_MONITORS = "main", "all"  # ustawienie „monitor”: te dwa albo identyfikator monitora
+
+
+@dataclass(frozen=True)
+class Monitor:
+    """Monitor w układzie systemu: id (stały dla danego monitora), nazwa i prostokąt w pikselach ekranu."""
+    id: str
+    name: str
+    x: int
+    y: int
+    width: int
+    height: int
+    primary: bool = False
+
+
+def pick_monitors(monitors: list[Monitor], choice: str) -> list[Monitor]:
+    """Monitory, na których ma być tapeta. Odłączony monitor z ustawień → główny."""
+    if not monitors:
+        return []
+    if choice == ALL_MONITORS:
+        return list(monitors)
+    chosen = [m for m in monitors if m.id == choice]
+    return chosen or [next((m for m in monitors if m.primary), monitors[0])]
+
+
+def bounding_box(monitors: list[Monitor]) -> tuple[int, int, int, int]:
+    """(x, y, szerokość, wysokość) prostokąta obejmującego wszystkie podane monitory."""
+    left = min(m.x for m in monitors)
+    top = min(m.y for m in monitors)
+    right = max(m.x + m.width for m in monitors)
+    bottom = max(m.y + m.height for m in monitors)
+    return left, top, right - left, bottom - top
+
+
+def monitor_choices(monitors: list[Monitor]) -> dict[str, str]:
+    """Pozycje menu „Monitor z tapetą”: główny, każdy monitor osobno i wszystkie naraz."""
+    options = {MAIN_MONITOR: "Główny monitor"}
+    seen: dict[str, int] = {}
+    for m in monitors:
+        label = f"{m.name} ({m.width}×{m.height}{', główny' if m.primary else ''})"
+        seen[label] = seen.get(label, 0) + 1
+        options[m.id] = label if seen[label] == 1 else f"{label} #{seen[label]}"
+    options[ALL_MONITORS] = "Wszystkie monitory"
+    return options
 
 
 def data_dir() -> Path:
@@ -57,6 +101,7 @@ class Settings:
     show_labels: bool = True
     fps: int = 30
     wallpaper: bool = True
+    monitor: str = MAIN_MONITOR  # „main”, „all” albo identyfikator monitora (pick_monitors)
 
     CHOICES = {"style": STYLES, "speed": SPEEDS, "height": HEIGHTS, "max_repos": REPO_LIMITS, "fps": FPS}
 
