@@ -65,6 +65,7 @@ Wszystkie ustawienia są w menu. Nie ma żadnego okna aplikacji.
 | 🎨 | **Trzy style** | Noc (czerń i czerwień, jak na stronie), Neon i Mono. |
 | 🖥️ | **Kilka monitorów** | Tapeta pojawia się na każdym ekranie (na Macu także na każdym biurku). |
 | 🚀 | **Start przy logowaniu** | Jeden przełącznik w menu. |
+| 🔔 | **Powiadomienie o aktualizacji** | Przy starcie i raz na dobę sprawdza na GitHubie, czy jest nowa wersja. Gdy jest, mówi o tym, a w menu pojawia się **Pobierz nową wersję**. |
 | 🔋 | **Oszczędnie** | Domyślnie 30 klatek na sekundę, wyłączona tapeta niczego nie rysuje, a repozytoria są pobierane od nowa tylko po zmianach. |
 
 ## 📥 Pobierz
@@ -103,6 +104,7 @@ z WebView2, który jest wbudowany w Windows 10 i 11.
 | **Podgląd w oknie** | To samo miasto w zwykłym oknie. |
 | **Token GitHub…** | Opcjonalny, dla większego limitu zapytań (patrz niżej). |
 | **Uruchamiaj przy logowaniu** | Start razem z systemem. |
+| **Sprawdź aktualizacje…** | Pyta GitHuba o nową wersję. Gdy jest, pozycja zmienia się w **Pobierz nową wersję**. |
 
 Na Windowsie podwójne kliknięcie ikony w zasobniku otwiera okno wyboru użytkownika.
 
@@ -188,6 +190,7 @@ kodopolis/
 ├── mac.py             // macOS: tapeta (NSWindow + WKWebView) i menu w pasku menu
 ├── win.py             // Windows: tapeta (WebView2 pod ikonami pulpitu) i menu w zasobniku
 ├── icons.py           // ikona aplikacji rysowana w Pillow
+├── updates.py         // sprawdzanie aktualizacji (GitHub Releases)
 └── web/
     ├── index.html     // tapeta: napisy, legenda
     ├── city.js        // miasto w Three.js: budynki, dzielnice, kamera, animacje, style
@@ -206,7 +209,9 @@ kodopolis/
 ## Prywatność
 
 - Kodopolis czyta tylko **publiczne** dane z GitHuba: listę repozytoriów i ich kod.
-- Wszystko jest liczone na Twoim komputerze. Nic nie jest wysyłane nigdzie poza zapytaniami do GitHuba.
+- Wszystko jest liczone na Twoim komputerze. Nic nie jest wysyłane nigdzie poza zapytaniami do GitHuba
+  (także jednym o najnowszą wersję Kodopolis, bez żadnych Twoich danych). Automatyczne sprawdzanie
+  aktualizacji wyłączysz zmienną środowiskową `SMILEYY_NO_UPDATE_CHECK=1`.
 - Serwer tapety słucha tylko na `127.0.0.1`. Zmienić ustawienia przez niego może wyłącznie okienko aplikacji
   (losowy klucz na każde uruchomienie).
 
