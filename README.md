@@ -42,7 +42,7 @@
 | 🎨 | **Trzy style** | Noc (czerń i czerwień, jak na stronie), Neon i Mono. |
 | 🖥️ | **Kilka monitorów** | Tapeta pojawia się na każdym ekranie (na Macu także na każdym biurku). |
 | 🚀 | **Start przy logowaniu** | Jeden przełącznik w menu. |
-| 🔋 | **Oszczędnie** | Domyślnie 30 klatek na sekundę, niewidoczna tapeta się nie rysuje, a repozytoria są pobierane od nowa tylko po zmianach. |
+| 🔋 | **Oszczędnie** | Domyślnie 30 klatek na sekundę, wyłączona tapeta niczego nie rysuje, a repozytoria są pobierane od nowa tylko po zmianach. |
 
 ## 📥 Pobierz
 
