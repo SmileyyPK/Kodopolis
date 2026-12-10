@@ -24,7 +24,7 @@ from Quartz import CGWindowLevelForKey, kCGDesktopWindowLevelKey
 from WebKit import WKWebView, WKWebViewConfiguration
 
 from . import __version__
-from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core
+from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, monitor_choices, pick_monitors
 
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "pl.smileyy.kodopolis.plist"
 REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
@@ -64,6 +64,19 @@ def web_view(frame, url: str) -> WKWebView:
     view.setAutoresizingMask_(18)  # szerokość i wysokość za oknem
     view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(url)))
     return view
+
+
+def screen_monitors() -> list[tuple[Monitor, object]]:
+    """Ekrany Maca jako Monitor (id = numer ekranu w systemie) razem z NSScreen; pierwszy ma pasek menu."""
+    result = []
+    for index, screen in enumerate(NSScreen.screens()):
+        number = screen.deviceDescription().get("NSScreenNumber")
+        frame = screen.frame()
+        name = screen.localizedName() if hasattr(screen, "localizedName") else f"Ekran {index + 1}"
+        result.append((Monitor(str(number if number is not None else index), str(name), int(frame.origin.x),
+                               int(frame.origin.y), int(frame.size.width), int(frame.size.height),
+                               primary=index == 0), screen))
+    return result
 
 
 def wallpaper_window(screen, url: str) -> NSWindow:
@@ -143,7 +156,11 @@ class AppDelegate(NSObject):
         self.windows = []
         if not visible:
             return
-        for screen in NSScreen.screens():
+        screens = screen_monitors()
+        chosen = {m.id for m in pick_monitors([m for m, _ in screens], self.core.settings.monitor)}
+        for monitor, screen in screens:
+            if monitor.id not in chosen:
+                continue
             window = wallpaper_window(screen, self.url)
             window.orderBack_(None)
             self.windows.append(window)
@@ -205,6 +222,9 @@ class AppDelegate(NSObject):
         self.item(m, "Uwzględniaj forki", "toggle:", state=s.include_forks, represented="include_forks")
         m.addItem_(NSMenuItem.separatorItem())
         self.item(m, "Pokazuj tapetę", "toggle:", state=s.wallpaper, represented="wallpaper")
+        monitors = [monitor for monitor, _ in screen_monitors()]
+        if len(monitors) > 1:
+            self.choices(m, "Monitor z tapetą", "monitor", monitor_choices(monitors))
         self.item(m, "Podgląd w oknie", "showPreview:")
         self.item(m, "Token GitHub…", "askToken:")
         self.item(m, "Uruchamiaj przy logowaniu", "toggleLogin:", state=login_enabled())
@@ -222,6 +242,8 @@ class AppDelegate(NSObject):
         key, value = sender.representedObject().split("=", 1)
         current = getattr(self.core.settings, key)
         self.core.update(**{key: int(value) if isinstance(current, int) else value})
+        if key == "monitor":
+            self.show_wallpaper(self.core.settings.wallpaper)
 
     def toggle_(self, sender):
         key = sender.representedObject()
