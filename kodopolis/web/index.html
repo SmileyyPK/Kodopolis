@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodopolis</title>
+<style>
+  @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Bold.ttf"); font-weight: 700; }
+  @font-face { font-family: "JetBrains Mono"; src: url("vendor/JetBrainsMono-Medium.ttf"); font-weight: 500; }
+  :root { --bg: #070708; --text: #f5f5f6; --muted: #a1a1aa; --dim: #63636c; --red: #ff2a3d; --line: rgba(255,255,255,.08); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+               font-family: "Space Grotesk", system-ui, sans-serif; cursor: default; user-select: none; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 36px; bottom: 34px; pointer-events: none; max-width: 520px;
+         transition: opacity .8s ease; }
+  #hud .kicker { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .14em;
+                 text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  #hud .kicker i { width: 6px; height: 6px; border-radius: 3px; background: var(--red); display: inline-block; }
+  #hud h1 { margin: 6px 0 4px; font-size: 40px; letter-spacing: -.03em; font-weight: 700; line-height: 1.05; }
+  #hud h1 b { color: var(--red); }
+  #hud p { margin: 0; font-size: 13px; color: var(--muted); }
+  #hud .legend { margin-top: 12px; display: flex; align-items: center; gap: 10px;
+                 font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; color: var(--dim);
+                 letter-spacing: .08em; text-transform: uppercase; }
+  #hud .bar { width: 120px; height: 6px; border-radius: 3px; }
+  #hud.hidden { opacity: 0; }
+  #empty { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; }
+  #empty h1 { font-size: 64px; letter-spacing: -.04em; margin: 0; }
+  #empty h1 b { color: var(--red); }
+  #empty p { color: var(--muted); margin: 10px 0 0; }
+  #empty.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="empty" class="hidden"><div><h1>Kodopolis<b>.</b></h1><p id="emptyText">Wybierz użytkownika GitHub w menu.</p></div></div>
+<div id="hud" class="hidden">
+  <div class="kicker"><i></i><span id="kicker">Kodopolis</span></div>
+  <h1 id="title"></h1>
+  <p id="subtitle"></p>
+  <div class="legend"><span>rzadko zmieniane</span><div class="bar" id="legendBar"></div><span>często</span></div>
+</div>
+<script type="module" src="city.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kodopolis</title>
+<style>
+  @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Bold.ttf"); font-weight: 700; }
+  @font-face { font-family: "JetBrains Mono"; src: url("vendor/JetBrainsMono-Medium.ttf"); font-weight: 500; }
+  :root { --bg: #070708; --panel: #151518; --line: #2e2e31; --text: #f5f5f6; --muted: #a1a1aa; --red: #ff2a3d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Space Grotesk", system-ui, sans-serif;
+         padding: 26px 28px; }
+  .kicker { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: .14em; color: var(--muted);
+            text-transform: uppercase; display: flex; gap: 8px; align-items: center; }
+  .kicker i { width: 6px; height: 6px; border-radius: 3px; background: var(--red); }
+  h1 { margin: 6px 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  h1 b { color: var(--red); }
+  p { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+  input { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px;
+          padding: 10px 12px; font: 500 14px "JetBrains Mono", monospace; outline: none; }
+  input:focus { border-color: var(--red); }
+  .row { display: flex; gap: 10px; margin-top: 16px; }
+  button { border: 0; border-radius: 10px; padding: 9px 16px; font: 700 13px "Space Grotesk", sans-serif; cursor: pointer; }
+  .primary { background: var(--red); color: #0a0a0a; }
+  .ghost { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  .error { color: #fca5ad; font-size: 12px; min-height: 16px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="kicker"><i></i>Kodopolis</div>
+<h1 id="title"></h1>
+<p id="text"></p>
+<form id="form">
+  <input id="value" autocomplete="off" spellcheck="false" autofocus>
+  <div class="error" id="error"></div>
+  <div class="row"><button class="primary" type="submit">Zapisz</button><button class="ghost" type="button" id="cancel">Anuluj</button></div>
+</form>
+<script>
+  const q = new URLSearchParams(location.search);
+  const field = q.get("field"), key = q.get("k");
+  const copy = {
+    user: ["Użytkownik GitHub", "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.", "nazwa-uzytkownika"],
+    token: ["Token GitHub (opcjonalnie)", "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token tylko do odczytu podnosi limit. Zostaw puste, żeby usunąć.", "ghp_…"],
+  }[field] || ["Kodopolis", "", ""];
+  document.getElementById("title").innerHTML = copy[0] + "<b>.</b>";
+  document.getElementById("text").textContent = copy[1];
+  const input = document.getElementById("value");
+  input.placeholder = copy[2];
+  if (field === "token") input.type = "password";
+  fetch("/api/state").then((r) => r.json()).then((s) => { if (field === "user") input.value = s.settings.user || ""; });
+  document.getElementById("cancel").onclick = () => window.close();
+  document.getElementById("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await fetch("/api/set", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ k: key, field, value: input.value }) });
+    if (r.ok) return window.close();
+    const body = await r.json().catch(() => ({}));
+    document.getElementById("error").textContent = body.error || "Nie udało się zapisać.";
+  };
+</script>
+</body>
+</html>
