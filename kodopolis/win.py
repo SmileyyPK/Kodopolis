@@ -17,7 +17,7 @@ from ctypes import wintypes
 from typing import Optional
 
 from . import __version__
-from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core
+from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, bounding_box, monitor_choices, pick_monitors
 
 REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -43,6 +43,19 @@ if user32 is not None:
                                     ctypes.c_int, wintypes.UINT]
     user32.IsWindow.argtypes = [wintypes.HWND]
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetParent.restype = wintypes.HWND
+    user32.GetParent.argtypes = [wintypes.HWND]
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+
+    class MONITORINFOEXW(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                    ("dwFlags", wintypes.DWORD), ("szDevice", wintypes.WCHAR * 32)]
+
+    MONITORENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC,
+                                         ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+    user32.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), MONITORENUMPROC,
+                                           wintypes.LPARAM]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFOEXW)]
 
 GWL_STYLE, GWL_EXSTYLE = -16, -20
 WS_CHILD, WS_POPUP, WS_CAPTION, WS_THICKFRAME = 0x40000000, 0x80000000, 0x00C00000, 0x00040000
@@ -74,8 +87,53 @@ def desktop_layer() -> Optional[int]:
     return worker or progman
 
 
-def pin_to_desktop(hwnd: int) -> bool:
-    """Robi z okna tapetę: dziecko warstwy pulpitu, bez ramki, na cały ekran wirtualny."""
+def list_monitors() -> list[Monitor]:
+    """Monitory z WinAPI; id to nazwa urządzenia (np. \\\\.\\DISPLAY2), główny na początku."""
+    found: list[Monitor] = []
+
+    def visit(handle, _hdc, _rect, _lparam):
+        info = MONITORINFOEXW()
+        info.cbSize = ctypes.sizeof(info)
+        if user32.GetMonitorInfoW(handle, ctypes.byref(info)):
+            rc = info.rcMonitor
+            device = info.szDevice
+            digits = "".join(ch for ch in device if ch.isdigit())
+            found.append(Monitor(device, f"Monitor {digits}" if digits else "Monitor", rc.left, rc.top,
+                                 rc.right - rc.left, rc.bottom - rc.top, bool(info.dwFlags & 1)))
+        return True
+
+    user32.EnumDisplayMonitors(None, None, MONITORENUMPROC(visit), 0)
+    return sorted(found, key=lambda m: (not m.primary, m.x, m.y))
+
+
+def _rect(hwnd: int) -> tuple[int, int, int, int]:
+    rc = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rc))
+    return rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top
+
+
+def wallpaper_rect(choice: str) -> Optional[tuple[int, int, int, int]]:
+    """Prostokąt tapety w pikselach ekranu: wybrany monitor albo wszystkie (pick_monitors)."""
+    picked = pick_monitors(list_monitors(), choice)
+    return bounding_box(picked) if picked else None
+
+
+_pinned_parent: Optional[int] = None
+
+
+def is_pinned(hwnd: int, choice: str) -> bool:
+    """Czy okno nadal jest tapetą na właściwym miejscu (Explorer mógł się zrestartować, pywebview zmienić rozmiar,
+    a monitory się zmienić)."""
+    parent = user32.GetParent(hwnd)
+    if not parent or parent != _pinned_parent or not user32.IsWindow(parent):
+        return False
+    target = wallpaper_rect(choice)
+    return target is None or _rect(hwnd) == target
+
+
+def pin_to_desktop(hwnd: int, choice: str) -> bool:
+    """Robi z okna tapetę: dziecko warstwy pulpitu, bez ramki, na wybranym monitorze (albo na wszystkich)."""
+    global _pinned_parent
     parent = desktop_layer()
     if not parent:
         return False
@@ -85,9 +143,14 @@ def pin_to_desktop(hwnd: int) -> bool:
     ex = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
     user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
     user32.SetParent(hwnd, parent)
-    width = user32.GetSystemMetrics(78)  # SM_CXVIRTUALSCREEN
-    height = user32.GetSystemMetrics(79)  # SM_CYVIRTUALSCREEN
-    user32.SetWindowPos(hwnd, None, 0, 0, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED)
+    _pinned_parent = parent
+    target = wallpaper_rect(choice) or (user32.GetSystemMetrics(76), user32.GetSystemMetrics(77),
+                                        user32.GetSystemMetrics(78), user32.GetSystemMetrics(79))
+    # Dziecko warstwy pulpitu ma współrzędne liczone od jej lewego górnego rogu (początek ekranu wirtualnego).
+    px, py, _, _ = _rect(parent)
+    x, y, width, height = target
+    user32.SetWindowPos(hwnd, None, x - px, y - py, width, height,
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED)
     return True
 
 
@@ -129,6 +192,7 @@ class WindowsApp:
         self.wallpaper = None
         self.preview = None
         self.icon = None
+        self._stopping = threading.Event()
 
     def run(self) -> None:
         wv = self.webview
@@ -142,20 +206,39 @@ class WindowsApp:
     def _started(self) -> None:
         """Wątek pywebview po starcie: przypięcie tapety, zasobnik, pierwsze odświeżenie."""
         self._pin()
+        # pywebview kończy przygotowanie okna już po tym wywołaniu (wraca wtedy do 800×600), Explorer może się
+        # zrestartować, a monitory zmienić — co kilka sekund sprawdzamy i w razie potrzeby przypinamy ponownie.
+        threading.Thread(target=self._keep_pinned, name="pin", daemon=True).start()
         threading.Thread(target=self._tray, name="tray", daemon=True).start()
         if self.core.settings.user and self.core.city is None:
             self.core.refresh()
         if not self.core.settings.user:
             self.ask("user")
 
-    def _pin(self) -> None:
+    def _pin(self, only_if_needed: bool = False) -> None:
         if self.wallpaper is None or not self.core.settings.wallpaper:
             return
         try:
             hwnd = int(self.wallpaper.native.Handle.ToInt64())
         except Exception:
             return
-        pin_to_desktop(hwnd)
+        choice = self.core.settings.monitor
+        if only_if_needed and is_pinned(hwnd, choice):
+            return
+        pin_to_desktop(hwnd, choice)
+
+    def _keep_pinned(self) -> None:
+        delay = 0.5
+        while not self._stopping.wait(delay):
+            try:
+                self._pin(only_if_needed=True)
+            except Exception:
+                pass
+            delay = min(delay * 2, 3.0)  # szybko po starcie, potem co 3 s
+
+    def choose_monitor(self, value: str) -> None:
+        self.core.update(monitor=value)
+        self._pin()
 
     # ---------- zasobnik ----------
 
@@ -198,6 +281,10 @@ class WindowsApp:
                     self.show_wallpaper(value)
             return Item(title, flip, checked=lambda _i: getattr(core.settings, key))
 
+        def monitor_item(value, label):
+            return Item(label, lambda: self.choose_monitor(value),
+                        checked=lambda _i: core.settings.monitor == value, radio=True)
+
         def status_text(_i):
             s = core.status
             return s.text if s.busy else (f"⚠ {s.error}" if s.error else (s.text or "Gotowe"))
@@ -219,6 +306,9 @@ class WindowsApp:
             toggle("Uwzględniaj forki", "include_forks"),
             Menu.SEPARATOR,
             toggle("Pokazuj tapetę", "wallpaper"),
+            Item("Monitor z tapetą", Menu(lambda: tuple(
+                monitor_item(v, l) for v, l in monitor_choices(list_monitors()).items())),
+                visible=lambda _i: len(list_monitors()) > 1),
             Item("Podgląd w oknie", self.show_preview),
             Item("Token GitHub…", lambda: self.ask("token")),
             Item("Uruchamiaj przy starcie Windowsa", self.toggle_login, checked=lambda _i: login_enabled(),
@@ -264,6 +354,7 @@ class WindowsApp:
             pass
 
     def quit(self) -> None:
+        self._stopping.set()
         self.core.stop()
         if self.icon is not None:
             self.icon.stop()
@@ -272,7 +363,22 @@ class WindowsApp:
         os._exit(0)
 
 
+def dpi_aware() -> None:
+    """Prawdziwe piksele monitorów: bez tego przy skalowaniu 125–150 % Windows podaje mniejsze wymiary
+    i tapeta nie zakrywa całego ekranu."""
+    try:
+        if user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):  # PER_MONITOR_AWARE_V2
+            return
+    except (AttributeError, OSError):
+        pass
+    try:
+        ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)
+    except (AttributeError, OSError):
+        user32.SetProcessDPIAware()
+
+
 def run() -> None:
+    dpi_aware()
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     global _mutex

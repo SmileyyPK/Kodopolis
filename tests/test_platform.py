@@ -28,4 +28,7 @@ def test_windows_module():
 
     from kodopolis import win
     assert callable(win.pin_to_desktop) and win.desktop_layer() is not None
+    monitors = win.list_monitors()
+    assert monitors and monitors[0].primary and all(m.width > 0 and m.height > 0 for m in monitors)
+    assert win.wallpaper_rect("main")[2:] == (monitors[0].width, monitors[0].height)
     assert not win.autostart_available()  # z Pythona (nie .exe) autostart jest wyłączony
