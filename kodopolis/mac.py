@@ -122,6 +122,9 @@ class AppDelegate(NSObject):
             self.askUser_(None)
 
     def tick_(self, _timer):
+        notice, self.core.update_notice = self.core.update_notice, None
+        if notice:
+            self.show_update_notice(*notice)
         if self.core.version == self.last_version:
             return
         self.last_version = self.core.version
@@ -206,6 +209,10 @@ class AppDelegate(NSObject):
         self.item(m, "Token GitHub…", "askToken:")
         self.item(m, "Uruchamiaj przy logowaniu", "toggleLogin:", state=login_enabled())
         m.addItem_(NSMenuItem.separatorItem())
+        if self.core.update_release:
+            self.item(m, f"Pobierz nową wersję {self.core.update_release.version}…", "downloadUpdate:")
+        else:
+            self.item(m, "Sprawdź aktualizacje…", "checkUpdates:")
         self.item(m, f"O Kodopolis (v{__version__})", "openRepo:")
         self.item(m, "Zakończ", "quit:", "q")
 
@@ -293,6 +300,25 @@ class AppDelegate(NSObject):
         NSApp.activateIgnoringOtherApps_(True)
         self.preview.makeKeyAndOrderFront_(None)
 
+    def checkUpdates_(self, _sender):
+        self.core.check_updates(manual=True)
+
+    def downloadUpdate_(self, _sender):
+        if self.core.update_release:
+            NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(self.core.update_release.download_url))
+
+    @objc.python_method
+    def show_update_notice(self, title: str, text: str) -> None:
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(title)
+        alert.setInformativeText_(text)
+        if self.core.update_release:
+            alert.addButtonWithTitle_("Pobierz")
+            alert.addButtonWithTitle_("Później")
+        NSApp.activateIgnoringOtherApps_(True)
+        if alert.runModal() == 1000 and self.core.update_release:  # NSAlertFirstButtonReturn
+            self.downloadUpdate_(None)
+
     def openRepo_(self, _sender):
         NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(REPO_URL))
 
@@ -308,4 +334,5 @@ def run() -> None:
     delegate = AppDelegate.alloc().initWithCore_(core)
     app.setDelegate_(delegate)
     core.listeners.append(lambda: None)
+    core.start_update_checks()
     app.run()

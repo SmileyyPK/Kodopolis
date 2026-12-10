@@ -103,3 +103,33 @@ def test_server(tmp_path):
         assert json.loads(get(base + "api/city")[2])["user"] == "ktos"
     finally:
         core.stop()
+
+
+def test_update_check_keeps_release_and_notice(tmp_path, monkeypatch):
+    from kodopolis import core as core_module
+    from kodopolis.updates import Release
+
+    found = Release("9.0.0", "https://p", "https://d")
+    monkeypatch.setattr(core_module.updates, "check_in_background",
+                        lambda repo, app, current, on_result, **kw: on_result(found, None))
+    core = core_module.Core(tmp_path / "data", tmp_path / "cache")
+    changes = []
+    core.listeners.append(lambda: changes.append(1))
+    core.check_updates()
+    assert core.update_release is found
+    assert "9.0.0" in core.update_notice[0]
+    assert changes
+    core.update_notice = None
+    core.check_updates()  # ta sama wersja w tle: bez drugiego komunikatu
+    assert core.update_notice is None
+
+
+def test_manual_update_check_reports_up_to_date(tmp_path, monkeypatch):
+    from kodopolis import core as core_module
+
+    monkeypatch.setattr(core_module.updates, "check_in_background",
+                        lambda repo, app, current, on_result, **kw: on_result(None, None))
+    core = core_module.Core(tmp_path / "data", tmp_path / "cache")
+    core.check_updates(manual=True)
+    assert core.update_release is None
+    assert "najnowszą" in core.update_notice[1]

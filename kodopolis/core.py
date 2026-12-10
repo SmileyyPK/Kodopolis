@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import urlparse
 
-from . import __version__
+from . import APP_NAME, REPO, __version__, updates
 from .analyze import analyze_repo
 from .github import GitHubError, list_repos
 from .layout import build_city
@@ -126,6 +126,11 @@ class Core:
         self.server: Optional[ThreadingHTTPServer] = None
         # Klucz dla okienek z polem (Windows): tylko one mogą zmieniać ustawienia przez serwer.
         self.secret = secrets.token_urlsafe(24)
+        # Aktualizacje: znalezione wydanie zostaje w menu, a notice to komunikat do pokazania raz.
+        self.update_release: Optional[updates.Release] = None
+        self.update_notice: Optional[tuple[str, str]] = None  # (tytuł, treść)
+        self._update_announced = ""
+        self._stop_updates = threading.Event()
 
     # ---------- zmiany ----------
 
@@ -279,7 +284,38 @@ class Core:
         threading.Thread(target=self.server.serve_forever, name="server", daemon=True).start()
         return f"http://127.0.0.1:{self.server.server_address[1]}/"
 
+    # ---------- aktualizacje ----------
+
+    def check_updates(self, manual: bool = False) -> None:
+        """Sprawdza w tle; wynik trafia do update_release / update_notice i wywołuje odbiorców zmian."""
+        def done(found: Optional[updates.Release], error: Optional[str]) -> None:
+            if found:
+                self.update_release = found
+                if manual or found.version != self._update_announced:
+                    self._update_announced = found.version
+                    self.update_notice = (f"Nowa wersja Kodopolis {found.version}",
+                                          "Wybierz „Pobierz nową wersję” w menu.")
+            elif manual:
+                self.update_notice = ("Kodopolis", error or f"Masz najnowszą wersję ({__version__}).")
+            self._changed()
+
+        updates.check_in_background(REPO, APP_NAME, __version__, done)
+
+    def start_update_checks(self, every: float = 24 * 60 * 60) -> None:
+        """Kodopolis działa w tle całymi dniami: sprawdza przy starcie i raz na dobę."""
+        if not updates.auto_check_allowed():
+            return
+
+        def loop() -> None:
+            while not self._stop_updates.wait(5 if first[0] else every):
+                first[0] = False
+                self.check_updates()
+
+        first = [True]
+        threading.Thread(target=loop, name="update-loop", daemon=True).start()
+
     def stop(self) -> None:
+        self._stop_updates.set()
         self._cancel.set()
         if self.server:
             self.server.shutdown()

@@ -136,6 +136,7 @@ class WindowsApp:
                                           background_color="#070708", width=800, height=600,
                                           hidden=not self.core.settings.wallpaper, focus=False)
         self.core.listeners.append(self._changed)
+        self.core.start_update_checks()
         wv.start(self._started, gui="edgechromium", private_mode=True)
 
     def _started(self) -> None:
@@ -168,6 +169,11 @@ class WindowsApp:
         self.icon.run()
 
     def _changed(self) -> None:
+        notice, self.core.update_notice = self.core.update_notice, None
+        if notice and self.icon is not None:
+            title, text = notice
+            text = "Kliknij ikonę prawym przyciskiem → Pobierz nową wersję." if self.core.update_release else text
+            self.icon.notify(text, title)
         if self.icon is not None:
             s = self.core.status
             self.icon.title = (s.text if s.busy else s.error or "Kodopolis")[:120]
@@ -218,11 +224,19 @@ class WindowsApp:
             Item("Uruchamiaj przy starcie Windowsa", self.toggle_login, checked=lambda _i: login_enabled(),
                  enabled=lambda _i: autostart_available()),
             Menu.SEPARATOR,
+            Item(lambda _i: (f"Pobierz nową wersję {core.update_release.version}…" if core.update_release
+                             else "Sprawdź aktualizacje…"), self.update_clicked),
             Item(f"O Kodopolis (v{__version__})", lambda: webbrowser.open(REPO_URL)),
             Item("Zakończ", self.quit),
         )
 
     # ---------- akcje ----------
+
+    def update_clicked(self) -> None:
+        if self.core.update_release:
+            webbrowser.open(self.core.update_release.download_url)
+        else:
+            self.core.check_updates(manual=True)
 
     def ask(self, field: str) -> None:
         """Małe okno z polem (strona prompt.html) – pywebview nie ma własnych okien dialogowych."""
