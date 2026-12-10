@@ -1,0 +1,105 @@
+import json
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+from kodopolis.analyze import FileStat, RepoStats
+from kodopolis.core import Core, Settings
+from kodopolis.github import GitHubError, RepoInfo
+
+
+def info(name):
+    return RepoInfo(name, f"ktos/{name}", "", "main", "Python", 0, 10, False, False, "t", "")
+
+
+def wait(core, timeout=5):
+    end = time.time() + timeout
+    while time.time() < end and (core.status.busy or core._worker and core._worker.is_alive()):
+        time.sleep(0.02)
+
+
+def make_core(tmp_path, lister=None, analyzer=None):
+    lister = lister or (lambda user, token, forks: [info("a"), info("b"), info("zepsute")])
+
+    def default_analyzer(i, cache):
+        if i.name == "zepsute":
+            raise RuntimeError("nie da się sklonować")
+        return RepoStats(i.name, [FileStat("x.py", 10, 1)])
+    return Core(tmp_path / "data", tmp_path / "cache", lister=lister, analyzer=analyzer or default_analyzer)
+
+
+def test_settings_validation(tmp_path):
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps({"user": "ktos", "style": "kosmos", "fps": "60", "max_repos": 50, "token": "t"}))
+    s = Settings.load(path)
+    assert s.user == "ktos" and s.style == "noc" and s.fps == 30 and s.max_repos == 50
+    assert "token" not in s.public()
+
+
+def test_refresh_builds_city_and_survives_broken_repo(tmp_path):
+    core = make_core(tmp_path)
+    core.update(user="ktos")
+    wait(core)
+    assert core.city["user"] == "ktos" and [d["name"] for d in core.city["districts"]] == ["a", "b"]
+    assert "zepsute" in core.status.text and not core.status.error
+    again = make_core(tmp_path)  # miasto i ustawienia wczytane z dysku
+    assert again.settings.user == "ktos" and again.city["user"] == "ktos"
+
+
+def test_refresh_error(tmp_path):
+    def lister(*_):
+        raise GitHubError("Nie ma takiego użytkownika na GitHubie.")
+    core = make_core(tmp_path, lister=lister)
+    core.update(user="nikt")
+    wait(core)
+    assert core.status.error.startswith("Nie ma") and core.city is None
+
+
+def test_max_repos(tmp_path):
+    core = make_core(tmp_path, lister=lambda *_: [info(f"r{i}") for i in range(30)],
+                     analyzer=lambda i, c: RepoStats(i.name, [FileStat("x", 1, 0)]))
+    core.update(user="ktos", max_repos=10)
+    wait(core)
+    assert len(core.city["districts"]) == 10
+
+
+def get(url):
+    with urllib.request.urlopen(url, timeout=5) as r:
+        return r.status, r.headers.get("Content-Type"), r.read()
+
+
+def post(url, body):
+    request = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def test_server(tmp_path):
+    core = make_core(tmp_path)
+    base = core.start_server()
+    try:
+        status, kind, body = get(base)
+        assert status == 200 and b"Kodopolis" in body
+        assert get(base + "city.js")[1] == "text/javascript"
+        state = json.loads(get(base + "api/state")[2])
+        assert state["settings"]["user"] == "" and "token" not in state["settings"]
+        with pytest.raises(urllib.error.HTTPError):
+            get(base + "../core.py")
+        with pytest.raises(urllib.error.HTTPError):
+            get(base + "%2e%2e/core.py")
+        assert post(base + "api/set", {"k": "zly", "field": "user", "value": "ktos"}) == 403
+        assert post(base + "api/set", {"k": core.secret, "field": "user", "value": "zła nazwa"}) == 422
+        assert post(base + "api/set", {"k": core.secret, "field": "token", "value": "abc"}) == 200
+        assert core.settings.token == "abc"
+        assert post(base + "api/set", {"k": core.secret, "field": "user", "value": "@ktos"}) == 200
+        wait(core)
+        assert core.settings.user == "ktos" and core.city is not None
+        assert json.loads(get(base + "api/city")[2])["user"] == "ktos"
+    finally:
+        core.stop()
