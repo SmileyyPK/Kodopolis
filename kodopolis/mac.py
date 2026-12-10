@@ -1,0 +1,311 @@
+"""macOS: ikona w pasku menu (zamiast okna aplikacji) i tapeta.
+
+Tapeta to okno bez ramki na poziomie pulpitu (pod ikonami Findera, nad zwykłą tapetą), na każdym
+monitorze i każdym biurku (Spaces). Okno nie przyjmuje kliknięć, a w środku WKWebView pokazuje
+stronę z miastem (Three.js) z lokalnego serwera aplikacji.
+"""
+
+from __future__ import annotations
+
+import plistlib
+import sys
+from pathlib import Path
+
+import objc
+from AppKit import (NSAlert, NSApp, NSApplication, NSApplicationActivationPolicyAccessory, NSBackingStoreBuffered,
+                    NSColor, NSControlStateValueOff, NSControlStateValueOn, NSImage, NSMenu, NSMenuItem,
+                    NSScreen, NSSecureTextField, NSStatusBar, NSTextField, NSVariableStatusItemLength, NSWindow,
+                    NSWindowCollectionBehaviorCanJoinAllSpaces, NSWindowCollectionBehaviorIgnoresCycle,
+                    NSWindowCollectionBehaviorStationary, NSWindowStyleMaskBorderless, NSWindowStyleMaskClosable,
+                    NSWindowStyleMaskMiniaturizable, NSWindowStyleMaskResizable, NSWindowStyleMaskTitled,
+                    NSWorkspace)
+from Foundation import NSURL, NSMakeRect, NSNotificationCenter, NSObject, NSTimer, NSURLRequest
+from Quartz import CGWindowLevelForKey, kCGDesktopWindowLevelKey
+from WebKit import WKWebView, WKWebViewConfiguration
+
+from . import __version__
+from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core
+
+LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "pl.smileyy.kodopolis.plist"
+REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
+
+
+# ---------- start przy logowaniu ----------
+
+def launch_command() -> list[str]:
+    if getattr(sys, "frozen", False):
+        app = Path(sys.executable).resolve().parents[2]  # Kodopolis.app/Contents/MacOS/Kodopolis
+        return ["/usr/bin/open", "-a", str(app)]
+    return [sys.executable, "-m", "kodopolis"]
+
+
+def login_enabled() -> bool:
+    return LAUNCH_AGENT.exists()
+
+
+def set_login(enabled: bool) -> None:
+    """Agent użytkownika w ~/Library/LaunchAgents – działa bez uprawnień administratora."""
+    if enabled:
+        LAUNCH_AGENT.parent.mkdir(parents=True, exist_ok=True)
+        plist = {"Label": "pl.smileyy.kodopolis", "ProgramArguments": launch_command(), "RunAtLoad": True,
+                 "ProcessType": "Interactive"}
+        if not getattr(sys, "frozen", False):
+            plist["WorkingDirectory"] = str(Path(__file__).resolve().parents[1])
+        LAUNCH_AGENT.write_bytes(plistlib.dumps(plist))
+    elif LAUNCH_AGENT.exists():
+        LAUNCH_AGENT.unlink()
+
+
+# ---------- okna ----------
+
+def web_view(frame, url: str) -> WKWebView:
+    config = WKWebViewConfiguration.alloc().init()
+    view = WKWebView.alloc().initWithFrame_configuration_(frame, config)
+    view.setAutoresizingMask_(18)  # szerokość i wysokość za oknem
+    view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(url)))
+    return view
+
+
+def wallpaper_window(screen, url: str) -> NSWindow:
+    frame = screen.frame()
+    window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+        frame, NSWindowStyleMaskBorderless, NSBackingStoreBuffered, False)
+    window.setLevel_(CGWindowLevelForKey(kCGDesktopWindowLevelKey))
+    window.setCollectionBehavior_(NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary
+                                  | NSWindowCollectionBehaviorIgnoresCycle)
+    window.setIgnoresMouseEvents_(True)
+    window.setBackgroundColor_(NSColor.blackColor())
+    window.setHasShadow_(False)
+    window.setReleasedWhenClosed_(False)
+    window.setContentView_(web_view(NSMakeRect(0, 0, frame.size.width, frame.size.height), url))
+    window.setFrame_display_(frame, True)
+    return window
+
+
+class AppDelegate(NSObject):
+    def initWithCore_(self, core):
+        self = objc.super(AppDelegate, self).init()
+        if self is None:
+            return None
+        self.core = core
+        self.url = core.start_server()
+        self.windows = []
+        self.preview = None
+        self.last_version = -1
+        return self
+
+    # ---------- start ----------
+
+    def applicationDidFinishLaunching_(self, _note):
+        self.status_item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
+        image = NSImage.imageWithSystemSymbolName_accessibilityDescription_("building.2.fill", "Kodopolis")
+        if image is not None:
+            image.setTemplate_(True)
+            self.status_item.button().setImage_(image)
+        else:
+            self.status_item.button().setTitle_("Kodopolis")
+        self.menu = NSMenu.alloc().init()
+        self.menu.setDelegate_(self)
+        self.menu.setAutoenablesItems_(False)
+        self.status_item.setMenu_(self.menu)
+        self.rebuild_menu()
+        self.show_wallpaper(self.core.settings.wallpaper)
+        NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            self, "screensChanged:", "NSApplicationDidChangeScreenParametersNotification", None)
+        NSWorkspace.sharedWorkspace().notificationCenter().addObserver_selector_name_object_(
+            self, "screensChanged:", "NSWorkspaceDidWakeNotification", None)
+        # Status odświeżania pokazujemy w podpowiedzi ikony (raz na sekundę, na głównym wątku).
+        NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(1.0, self, "tick:", None, True)
+        if self.core.settings.user and self.core.city is None:
+            self.core.refresh()
+        if not self.core.settings.user:
+            self.askUser_(None)
+
+    def tick_(self, _timer):
+        if self.core.version == self.last_version:
+            return
+        self.last_version = self.core.version
+        s = self.core.status
+        tip = s.text if s.busy else (s.error or (f"Kodopolis · @{self.core.settings.user}" if self.core.settings.user
+                                                  else "Kodopolis"))
+        self.status_item.button().setToolTip_(tip)
+
+    # ---------- tapeta ----------
+
+    @objc.python_method
+    def show_wallpaper(self, visible: bool) -> None:
+        for window in self.windows:
+            window.orderOut_(None)
+            window.contentView().removeFromSuperview()
+        self.windows = []
+        if not visible:
+            return
+        for screen in NSScreen.screens():
+            window = wallpaper_window(screen, self.url)
+            window.orderBack_(None)
+            self.windows.append(window)
+
+    def screensChanged_(self, _note):
+        self.show_wallpaper(self.core.settings.wallpaper)
+
+    # ---------- menu ----------
+
+    def menuNeedsUpdate_(self, _menu):
+        self.rebuild_menu()
+
+    @objc.python_method
+    def item(self, menu, title, action=None, key="", state=None, enabled=True, represented=None):
+        item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, action, key)
+        if action:
+            item.setTarget_(self)
+        item.setEnabled_(enabled and action is not None)
+        if state is not None:
+            item.setState_(NSControlStateValueOn if state else NSControlStateValueOff)
+        if represented is not None:
+            item.setRepresentedObject_(represented)
+        menu.addItem_(item)
+        return item
+
+    @objc.python_method
+    def choices(self, menu, title, key, options):
+        sub = NSMenu.alloc().init()
+        sub.setAutoenablesItems_(False)
+        current = getattr(self.core.settings, key)
+        for value, label in options.items():
+            self.item(sub, label, "choose:", state=value == current, represented=f"{key}={value}")
+        parent = self.item(menu, title)
+        parent.setEnabled_(True)
+        parent.setSubmenu_(sub)
+
+    @objc.python_method
+    def rebuild_menu(self):
+        m = self.menu
+        m.removeAllItems()
+        s, st = self.core.settings, self.core.status
+        self.item(m, f"Kodopolis · @{s.user}" if s.user else "Kodopolis", enabled=False)
+        if st.busy:
+            self.item(m, st.text, enabled=False)
+        elif st.error:
+            self.item(m, f"⚠︎ {st.error}", enabled=False)
+        elif st.text:
+            self.item(m, st.text, enabled=False)
+        m.addItem_(NSMenuItem.separatorItem())
+        self.item(m, "Użytkownik GitHub…", "askUser:", "u")
+        self.item(m, "Odśwież dane", "refresh:", "r", enabled=bool(s.user) and not st.busy)
+        m.addItem_(NSMenuItem.separatorItem())
+        self.choices(m, "Styl", "style", STYLES)
+        self.choices(m, "Kamera", "speed", SPEEDS)
+        self.choices(m, "Wysokość budynków", "height", HEIGHTS)
+        self.choices(m, "Liczba repozytoriów", "max_repos", REPO_LIMITS)
+        self.choices(m, "Płynność", "fps", FPS)
+        self.item(m, "Nazwy dzielnic", "toggle:", state=s.show_labels, represented="show_labels")
+        self.item(m, "Uwzględniaj forki", "toggle:", state=s.include_forks, represented="include_forks")
+        m.addItem_(NSMenuItem.separatorItem())
+        self.item(m, "Pokazuj tapetę", "toggle:", state=s.wallpaper, represented="wallpaper")
+        self.item(m, "Podgląd w oknie", "showPreview:")
+        self.item(m, "Token GitHub…", "askToken:")
+        self.item(m, "Uruchamiaj przy logowaniu", "toggleLogin:", state=login_enabled())
+        m.addItem_(NSMenuItem.separatorItem())
+        self.item(m, f"O Kodopolis (v{__version__})", "openRepo:")
+        self.item(m, "Zakończ", "quit:", "q")
+
+    # ---------- akcje ----------
+
+    def choose_(self, sender):
+        key, value = sender.representedObject().split("=", 1)
+        current = getattr(self.core.settings, key)
+        self.core.update(**{key: int(value) if isinstance(current, int) else value})
+
+    def toggle_(self, sender):
+        key = sender.representedObject()
+        value = not getattr(self.core.settings, key)
+        self.core.update(**{key: value})
+        if key == "wallpaper":
+            self.show_wallpaper(value)
+
+    def refresh_(self, _sender):
+        self.core.refresh()
+
+    @objc.python_method
+    def ask(self, title: str, message: str, value: str, secure: bool = False):
+        NSApp.activateIgnoringOtherApps_(True)
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(title)
+        alert.setInformativeText_(message)
+        alert.addButtonWithTitle_("Zapisz")
+        alert.addButtonWithTitle_("Anuluj")
+        field_class = NSSecureTextField if secure else NSTextField
+        field = field_class.alloc().initWithFrame_(NSMakeRect(0, 0, 280, 24))
+        field.setStringValue_(value)
+        alert.setAccessoryView_(field)
+        alert.window().setInitialFirstResponder_(field)
+        if alert.runModal() != 1000:  # NSAlertFirstButtonReturn
+            return None
+        return str(field.stringValue()).strip()
+
+    def askUser_(self, _sender):
+        from .github import valid_login
+        value = self.ask("Użytkownik GitHub",
+                         "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.",
+                         self.core.settings.user)
+        if value is None:
+            return
+        value = value.lstrip("@")
+        if value and not valid_login(value):
+            self.ask_error("To nie wygląda jak nazwa użytkownika GitHub.")
+            return
+        if value == self.core.settings.user and value:
+            self.core.refresh()
+        else:
+            self.core.update(user=value)
+
+    def askToken_(self, _sender):
+        value = self.ask("Token GitHub (opcjonalnie)",
+                         "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token z uprawnieniem tylko do odczytu "
+                         "publicznych danych podnosi limit. Zostaw puste, żeby usunąć.",
+                         self.core.settings.token, secure=True)
+        if value is not None:
+            self.core.update(token=value)
+
+    @objc.python_method
+    def ask_error(self, text: str) -> None:
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(text)
+        alert.runModal()
+
+    def toggleLogin_(self, _sender):
+        try:
+            set_login(not login_enabled())
+        except OSError as error:
+            self.ask_error(f"Nie udało się zmienić startu przy logowaniu: {error}")
+
+    def showPreview_(self, _sender):
+        if self.preview is None:
+            style = (NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
+                     | NSWindowStyleMaskResizable)
+            window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                NSMakeRect(0, 0, 1200, 720), style, NSBackingStoreBuffered, False)
+            window.setTitle_("Kodopolis – podgląd")
+            window.setReleasedWhenClosed_(False)
+            window.setContentView_(web_view(NSMakeRect(0, 0, 1200, 720), self.url))
+            window.center()
+            self.preview = window
+        NSApp.activateIgnoringOtherApps_(True)
+        self.preview.makeKeyAndOrderFront_(None)
+
+    def openRepo_(self, _sender):
+        NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(REPO_URL))
+
+    def quit_(self, _sender):
+        self.core.stop()
+        NSApp.terminate_(None)
+
+
+def run() -> None:
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)  # bez ikony w Docku
+    core = Core()
+    delegate = AppDelegate.alloc().initWithCore_(core)
+    app.setDelegate_(delegate)
+    core.listeners.append(lambda: None)
+    app.run()
