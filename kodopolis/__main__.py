@@ -8,7 +8,7 @@ def main() -> None:
     elif sys.platform == "win32":
         from .win import run
     else:
-        sys.exit("Kodopolis działa na macOS i Windowsie.")
+        sys.exit("Kodopolis runs on macOS and Windows.")
     run()
 
 

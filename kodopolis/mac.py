@@ -24,7 +24,9 @@ from Quartz import CGWindowLevelForKey, kCGDesktopWindowLevelKey
 from WebKit import WKWebView, WKWebViewConfiguration
 
 from . import __version__
-from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, monitor_choices, pick_monitors
+from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, labels, monitor_choices,
+                   pick_monitors)
+from .i18n import LANGUAGES, t
 
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "pl.smileyy.kodopolis.plist"
 REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
@@ -72,7 +74,7 @@ def screen_monitors() -> list[tuple[Monitor, object]]:
     for index, screen in enumerate(NSScreen.screens()):
         number = screen.deviceDescription().get("NSScreenNumber")
         frame = screen.frame()
-        name = screen.localizedName() if hasattr(screen, "localizedName") else f"Ekran {index + 1}"
+        name = screen.localizedName() if hasattr(screen, "localizedName") else t("monitor.screen", n=index + 1)
         result.append((Monitor(str(number if number is not None else index), str(name), int(frame.origin.x),
                                int(frame.origin.y), int(frame.size.width), int(frame.size.height),
                                primary=index == 0), screen))
@@ -210,31 +212,32 @@ class AppDelegate(NSObject):
         elif st.text:
             self.item(m, st.text, enabled=False)
         m.addItem_(NSMenuItem.separatorItem())
-        self.item(m, "Użytkownik GitHub…", "askUser:", "u")
-        self.item(m, "Odśwież dane", "refresh:", "r", enabled=bool(s.user) and not st.busy)
+        self.item(m, t("menu.user"), "askUser:", "u")
+        self.item(m, t("menu.refresh"), "refresh:", "r", enabled=bool(s.user) and not st.busy)
         m.addItem_(NSMenuItem.separatorItem())
-        self.choices(m, "Styl", "style", STYLES)
-        self.choices(m, "Kamera", "speed", SPEEDS)
-        self.choices(m, "Wysokość budynków", "height", HEIGHTS)
-        self.choices(m, "Liczba repozytoriów", "max_repos", REPO_LIMITS)
-        self.choices(m, "Płynność", "fps", FPS)
-        self.item(m, "Nazwy dzielnic", "toggle:", state=s.show_labels, represented="show_labels")
-        self.item(m, "Uwzględniaj forki", "toggle:", state=s.include_forks, represented="include_forks")
+        self.choices(m, t("menu.style"), "style", labels(STYLES))
+        self.choices(m, t("menu.camera"), "speed", labels(SPEEDS))
+        self.choices(m, t("menu.height"), "height", labels(HEIGHTS))
+        self.choices(m, t("menu.repos"), "max_repos", labels(REPO_LIMITS))
+        self.choices(m, t("menu.fps"), "fps", labels(FPS))
+        self.item(m, t("menu.labels"), "toggle:", state=s.show_labels, represented="show_labels")
+        self.item(m, t("menu.forks"), "toggle:", state=s.include_forks, represented="include_forks")
         m.addItem_(NSMenuItem.separatorItem())
-        self.item(m, "Pokazuj tapetę", "toggle:", state=s.wallpaper, represented="wallpaper")
+        self.item(m, t("menu.wallpaper"), "toggle:", state=s.wallpaper, represented="wallpaper")
         monitors = [monitor for monitor, _ in screen_monitors()]
         if len(monitors) > 1:
-            self.choices(m, "Monitor z tapetą", "monitor", monitor_choices(monitors))
-        self.item(m, "Podgląd w oknie", "showPreview:")
-        self.item(m, "Token GitHub…", "askToken:")
-        self.item(m, "Uruchamiaj przy logowaniu", "toggleLogin:", state=login_enabled())
+            self.choices(m, t("menu.monitor"), "monitor", monitor_choices(monitors))
+        self.item(m, t("menu.preview"), "showPreview:")
+        self.item(m, t("menu.token"), "askToken:")
+        self.item(m, t("menu.login_mac"), "toggleLogin:", state=login_enabled())
+        self.choices(m, t("menu.language"), "language", LANGUAGES)
         m.addItem_(NSMenuItem.separatorItem())
         if self.core.update_release:
-            self.item(m, f"Pobierz nową wersję {self.core.update_release.version}…", "downloadUpdate:")
+            self.item(m, t("menu.download_update", version=self.core.update_release.version), "downloadUpdate:")
         else:
-            self.item(m, "Sprawdź aktualizacje…", "checkUpdates:")
-        self.item(m, f"O Kodopolis (v{__version__})", "openRepo:")
-        self.item(m, "Zakończ", "quit:", "q")
+            self.item(m, t("menu.check_updates"), "checkUpdates:")
+        self.item(m, t("menu.about", version=__version__), "openRepo:")
+        self.item(m, t("menu.quit"), "quit:", "q")
 
     # ---------- akcje ----------
 
@@ -244,6 +247,8 @@ class AppDelegate(NSObject):
         self.core.update(**{key: int(value) if isinstance(current, int) else value})
         if key == "monitor":
             self.show_wallpaper(self.core.settings.wallpaper)
+        if key == "language" and self.preview is not None:
+            self.preview.setTitle_(t("window.preview"))
 
     def toggle_(self, sender):
         key = sender.representedObject()
@@ -261,8 +266,8 @@ class AppDelegate(NSObject):
         alert = NSAlert.alloc().init()
         alert.setMessageText_(title)
         alert.setInformativeText_(message)
-        alert.addButtonWithTitle_("Zapisz")
-        alert.addButtonWithTitle_("Anuluj")
+        alert.addButtonWithTitle_(t("ask.save"))
+        alert.addButtonWithTitle_(t("ask.cancel"))
         field_class = NSSecureTextField if secure else NSTextField
         field = field_class.alloc().initWithFrame_(NSMakeRect(0, 0, 280, 24))
         field.setStringValue_(value)
@@ -274,14 +279,12 @@ class AppDelegate(NSObject):
 
     def askUser_(self, _sender):
         from .github import valid_login
-        value = self.ask("Użytkownik GitHub",
-                         "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.",
-                         self.core.settings.user)
+        value = self.ask(t("ask.user_title"), t("ask.user_text"), self.core.settings.user)
         if value is None:
             return
         value = value.lstrip("@")
         if value and not valid_login(value):
-            self.ask_error("To nie wygląda jak nazwa użytkownika GitHub.")
+            self.ask_error(t("gh.invalid_login"))
             return
         if value == self.core.settings.user and value:
             self.core.refresh()
@@ -289,10 +292,7 @@ class AppDelegate(NSObject):
             self.core.update(user=value)
 
     def askToken_(self, _sender):
-        value = self.ask("Token GitHub (opcjonalnie)",
-                         "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token z uprawnieniem tylko do odczytu "
-                         "publicznych danych podnosi limit. Zostaw puste, żeby usunąć.",
-                         self.core.settings.token, secure=True)
+        value = self.ask(t("ask.token_title"), t("ask.token_text"), self.core.settings.token, secure=True)
         if value is not None:
             self.core.update(token=value)
 
@@ -306,7 +306,7 @@ class AppDelegate(NSObject):
         try:
             set_login(not login_enabled())
         except OSError as error:
-            self.ask_error(f"Nie udało się zmienić startu przy logowaniu: {error}")
+            self.ask_error(t("err.login", error=error))
 
     def showPreview_(self, _sender):
         if self.preview is None:
@@ -314,7 +314,7 @@ class AppDelegate(NSObject):
                      | NSWindowStyleMaskResizable)
             window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
                 NSMakeRect(0, 0, 1200, 720), style, NSBackingStoreBuffered, False)
-            window.setTitle_("Kodopolis – podgląd")
+            window.setTitle_(t("window.preview"))
             window.setReleasedWhenClosed_(False)
             window.setContentView_(web_view(NSMakeRect(0, 0, 1200, 720), self.url))
             window.center()
@@ -335,8 +335,8 @@ class AppDelegate(NSObject):
         alert.setMessageText_(title)
         alert.setInformativeText_(text)
         if self.core.update_release:
-            alert.addButtonWithTitle_("Pobierz")
-            alert.addButtonWithTitle_("Później")
+            alert.addButtonWithTitle_(t("upd.download"))
+            alert.addButtonWithTitle_(t("upd.later"))
         NSApp.activateIgnoringOtherApps_(True)
         if alert.runModal() == 1000 and self.core.update_release:  # NSAlertFirstButtonReturn
             self.downloadUpdate_(None)

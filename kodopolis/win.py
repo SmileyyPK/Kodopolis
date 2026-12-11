@@ -17,7 +17,9 @@ from ctypes import wintypes
 from typing import Optional
 
 from . import __version__
-from .core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, bounding_box, monitor_choices, pick_monitors
+from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, Settings, bounding_box, data_dir,
+                   labels, monitor_choices, pick_monitors)
+from .i18n import LANGUAGES, get_language, set_language, t
 
 REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -192,11 +194,12 @@ class WindowsApp:
         self.wallpaper = None
         self.preview = None
         self.icon = None
+        self.menu_language = get_language()  # menu zasobnika budujemy od nowa po zmianie języka
         self._stopping = threading.Event()
 
     def run(self) -> None:
         wv = self.webview
-        self.wallpaper = wv.create_window("Kodopolis – tapeta", self.url, frameless=True, easy_drag=False,
+        self.wallpaper = wv.create_window(t("window.wallpaper"), self.url, frameless=True, easy_drag=False,
                                           background_color="#070708", width=800, height=600,
                                           hidden=not self.core.settings.wallpaper, focus=False)
         self.core.listeners.append(self._changed)
@@ -255,12 +258,16 @@ class WindowsApp:
         notice, self.core.update_notice = self.core.update_notice, None
         if notice and self.icon is not None:
             title, text = notice
-            text = "Kliknij ikonę prawym przyciskiem → Pobierz nową wersję." if self.core.update_release else text
+            text = t("upd.new_text_tray") if self.core.update_release else text
             self.icon.notify(text, title)
         if self.icon is not None:
             s = self.core.status
             self.icon.title = (s.text if s.busy else s.error or "Kodopolis")[:120]
-            self.icon.update_menu()
+            if self.menu_language != get_language():
+                self.menu_language = get_language()
+                self.icon.menu = self._menu()  # setter pystray sam odświeża menu
+            else:
+                self.icon.update_menu()
 
     def _menu(self):
         import pystray
@@ -287,37 +294,38 @@ class WindowsApp:
 
         def status_text(_i):
             s = core.status
-            return s.text if s.busy else (f"⚠ {s.error}" if s.error else (s.text or "Gotowe"))
+            return s.text if s.busy else (f"⚠ {s.error}" if s.error else (s.text or t("status.ready")))
 
         return Menu(
             Item(lambda _i: f"Kodopolis · @{core.settings.user}" if core.settings.user else "Kodopolis", None,
                  enabled=False),
             Item(status_text, None, enabled=False),
             Menu.SEPARATOR,
-            Item("Użytkownik GitHub…", lambda: self.ask("user"), default=True),
-            Item("Odśwież dane", lambda: core.refresh(), enabled=lambda _i: bool(core.settings.user)),
+            Item(t("menu.user"), lambda: self.ask("user"), default=True),
+            Item(t("menu.refresh"), lambda: core.refresh(), enabled=lambda _i: bool(core.settings.user)),
             Menu.SEPARATOR,
-            choices("Styl", "style", STYLES),
-            choices("Kamera", "speed", SPEEDS),
-            choices("Wysokość budynków", "height", HEIGHTS),
-            choices("Liczba repozytoriów", "max_repos", REPO_LIMITS),
-            choices("Płynność", "fps", FPS),
-            toggle("Nazwy dzielnic", "show_labels"),
-            toggle("Uwzględniaj forki", "include_forks"),
+            choices(t("menu.style"), "style", labels(STYLES)),
+            choices(t("menu.camera"), "speed", labels(SPEEDS)),
+            choices(t("menu.height"), "height", labels(HEIGHTS)),
+            choices(t("menu.repos"), "max_repos", labels(REPO_LIMITS)),
+            choices(t("menu.fps"), "fps", labels(FPS)),
+            toggle(t("menu.labels"), "show_labels"),
+            toggle(t("menu.forks"), "include_forks"),
             Menu.SEPARATOR,
-            toggle("Pokazuj tapetę", "wallpaper"),
-            Item("Monitor z tapetą", Menu(lambda: tuple(
+            toggle(t("menu.wallpaper"), "wallpaper"),
+            Item(t("menu.monitor"), Menu(lambda: tuple(
                 monitor_item(v, l) for v, l in monitor_choices(list_monitors()).items())),
                 visible=lambda _i: len(list_monitors()) > 1),
-            Item("Podgląd w oknie", self.show_preview),
-            Item("Token GitHub…", lambda: self.ask("token")),
-            Item("Uruchamiaj przy starcie Windowsa", self.toggle_login, checked=lambda _i: login_enabled(),
+            Item(t("menu.preview"), self.show_preview),
+            Item(t("menu.token"), lambda: self.ask("token")),
+            Item(t("menu.login_win"), self.toggle_login, checked=lambda _i: login_enabled(),
                  enabled=lambda _i: autostart_available()),
+            choices(t("menu.language"), "language", LANGUAGES),
             Menu.SEPARATOR,
-            Item(lambda _i: (f"Pobierz nową wersję {core.update_release.version}…" if core.update_release
-                             else "Sprawdź aktualizacje…"), self.update_clicked),
-            Item(f"O Kodopolis (v{__version__})", lambda: webbrowser.open(REPO_URL)),
-            Item("Zakończ", self.quit),
+            Item(lambda _i: (t("menu.download_update", version=core.update_release.version) if core.update_release
+                             else t("menu.check_updates")), self.update_clicked),
+            Item(t("menu.about", version=__version__), lambda: webbrowser.open(REPO_URL)),
+            Item(t("menu.quit"), self.quit),
         )
 
     # ---------- akcje ----------
@@ -344,7 +352,7 @@ class WindowsApp:
             self.wallpaper.hide()
 
     def show_preview(self) -> None:
-        self.preview = self.webview.create_window("Kodopolis – podgląd", self.url, width=1200, height=720,
+        self.preview = self.webview.create_window(t("window.preview"), self.url, width=1200, height=720,
                                                   background_color="#070708")
 
     def toggle_login(self) -> None:
@@ -384,7 +392,8 @@ def run() -> None:
     global _mutex
     _mutex = kernel32.CreateMutexW(None, False, "Local\\Kodopolis-SmileyyPK")
     if ctypes.get_last_error() == 183:  # już działa
-        user32.MessageBoxW(None, "Kodopolis już działa. Ikona jest w zasobniku obok zegara.", "Kodopolis", 0x40)
+        set_language(Settings.load(data_dir() / "settings.json").language)
+        user32.MessageBoxW(None, t("app.already_running"), "Kodopolis", 0x40)
         return
     WindowsApp().run()
 

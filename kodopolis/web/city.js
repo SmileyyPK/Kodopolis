@@ -22,6 +22,37 @@ const STYLES = {
     accent: "#f5f5f6", ambient: 0.6, hemi: [0x3a3a40, 0x050505],
   },
 };
+// ---------- teksty (język z ustawień aplikacji: settings.language, domyślnie angielski) ----------
+
+const TEXTS = {
+  en: {
+    loading: "Loading the city…",
+    chooseUser: "Choose a GitHub user in the menu.",
+    districtSub: (files, lines) => `${files} files · ${lines} lines`,
+    subtitle: (repos, files, lines) => `${repos} repositories · ${files} files · ${lines} lines of code`,
+    rarely: "rarely changed",
+    often: "often",
+    locale: "en-US",
+  },
+  pl: {
+    loading: "Ładowanie miasta…",
+    chooseUser: "Wybierz użytkownika GitHub w menu.",
+    districtSub: (files, lines) => `${files} plików · ${lines} linii`,
+    subtitle: (repos, files, lines) => `${repos} repozytoriów · ${files} plików · ${lines} linii kodu`,
+    rarely: "rzadko zmieniane",
+    often: "często",
+    locale: "pl-PL",
+  },
+};
+const tr = () => TEXTS[settings.language] || TEXTS.en;
+
+function applyLanguage() {
+  const T = tr();
+  document.documentElement.lang = settings.language === "pl" ? "pl" : "en";
+  document.getElementById("legendRarely").textContent = T.rarely;
+  document.getElementById("legendOften").textContent = T.often;
+}
+
 const SPEED = { stop: 0, slow: 0.018, normal: 0.04, fast: 0.09 };
 const HEIGHT = { low: 0.6, normal: 1, high: 1.6 };
 
@@ -190,7 +221,7 @@ function buildCity() {
     edge.position.set(d.x + d.width / 2, 0.27, d.z + d.depth / 2);
     cityGroup.add(edge);
     if (settings.show_labels !== false) {
-      const sub = `${d.buildings.length} plików · ${d.lines.toLocaleString("pl-PL")} linii`;
+      const sub = tr().districtSub(d.buildings.length, d.lines.toLocaleString(tr().locale));
       const l = label(d.name, sub);
       const tallest = Math.max(...d.buildings.map((b) => b._h));
       l.position.set(d.x + d.width / 2, tallest + 0.9, d.z + d.depth / 2);
@@ -217,17 +248,19 @@ function buildCity() {
 
 function updateHud(status) {
   const hasUser = !!settings.user;
+  const T = tr();
+  applyLanguage();
   empty.classList.toggle("hidden", !!city);
   if (!city) {
     document.getElementById("emptyText").textContent = status?.busy ? status.text
-      : status?.error || (hasUser ? "Ładowanie miasta…" : "Wybierz użytkownika GitHub w menu.");
+      : status?.error || (hasUser ? T.loading : T.chooseUser);
   }
   hud.classList.toggle("hidden", !city);
   if (!city) return;
   document.getElementById("kicker").textContent = status?.busy ? status.text : `Kodopolis · ${city.generated || ""}`;
   document.getElementById("title").innerHTML = `@${city.user}<b>.</b>`;
   document.getElementById("subtitle").textContent =
-    `${city.districts.length} repozytoriów · ${city.totalFiles} plików · ${city.totalLines.toLocaleString("pl-PL")} linii kodu`;
+    T.subtitle(city.districts.length, city.totalFiles, city.totalLines.toLocaleString(T.locale));
   document.getElementById("legendBar").style.background = `linear-gradient(90deg, ${style.heat.join(",")})`;
 }
 

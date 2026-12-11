@@ -20,17 +20,23 @@ from urllib.parse import urlparse
 from . import APP_NAME, REPO, __version__, updates
 from .analyze import analyze_repo
 from .github import GitHubError, list_repos
-from .i18n import DEFAULT_LANGUAGE, LANGUAGES, set_language
+from .i18n import DEFAULT_LANGUAGE, LANGUAGES, set_language, t
 from .layout import build_city
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
-STYLES = {"noc": "Noc (czerń i czerwień)", "neon": "Neon", "mono": "Mono"}
-SPEEDS = {"stop": "Zatrzymana", "slow": "Wolno", "normal": "Normalnie", "fast": "Szybko"}
-HEIGHTS = {"low": "Niskie", "normal": "Normalne", "high": "Wysokie"}
-REPO_LIMITS = {10: "10", 25: "25", 50: "50", 0: "Wszystkie"}
-FPS = {30: "30 kl./s (oszczędnie)", 60: "60 kl./s (płynnie)"}
+# Wartość ustawienia → klucz tekstu w i18n (etykiety w menu daje labels()).
+STYLES = {"noc": "style.noc", "neon": "style.neon", "mono": "style.mono"}
+SPEEDS = {"stop": "speed.stop", "slow": "speed.slow", "normal": "speed.normal", "fast": "speed.fast"}
+HEIGHTS = {"low": "height.low", "normal": "height.normal", "high": "height.high"}
+REPO_LIMITS = {10: "repos.10", 25: "repos.25", 50: "repos.50", 0: "repos.all"}
+FPS = {30: "fps.30", 60: "fps.60"}
 MAIN_MONITOR, ALL_MONITORS = "main", "all"  # ustawienie „monitor”: te dwa albo identyfikator monitora
+
+
+def labels(options: dict) -> dict:
+    """Pozycje menu w bieżącym języku: {wartość ustawienia: etykieta}."""
+    return {value: t(key) for value, key in options.items()}
 
 
 @dataclass(frozen=True)
@@ -66,13 +72,13 @@ def bounding_box(monitors: list[Monitor]) -> tuple[int, int, int, int]:
 
 def monitor_choices(monitors: list[Monitor]) -> dict[str, str]:
     """Pozycje menu „Monitor z tapetą”: główny, każdy monitor osobno i wszystkie naraz."""
-    options = {MAIN_MONITOR: "Główny monitor"}
+    options = {MAIN_MONITOR: t("monitor.main")}
     seen: dict[str, int] = {}
     for m in monitors:
-        label = f"{m.name} ({m.width}×{m.height}{', główny' if m.primary else ''})"
+        label = f"{m.name} ({m.width}×{m.height}{t('monitor.primary_suffix') if m.primary else ''})"
         seen[label] = seen.get(label, 0) + 1
         options[m.id] = label if seen[label] == 1 else f"{label} #{seen[label]}"
-    options[ALL_MONITORS] = "Wszystkie monitory"
+    options[ALL_MONITORS] = t("monitor.all")
     return options
 
 
@@ -229,7 +235,7 @@ class Core:
     def _refresh(self, cancel: threading.Event) -> None:
         s = self.settings
         user = s.user
-        self._set_status(busy=True, error="", text=f"Pobieram listę repozytoriów @{user}…", done=0, total=0)
+        self._set_status(busy=True, error="", text=t("status.listing", user=user), done=0, total=0)
         try:
             repos = self.lister(user, s.token or None, s.include_forks)
         except GitHubError as error:
@@ -238,14 +244,14 @@ class Core:
         if s.max_repos:
             repos = repos[: s.max_repos]
         if not repos:
-            self._set_status(busy=False, error=f"@{user} nie ma publicznych repozytoriów z kodem.", text="")
+            self._set_status(busy=False, error=t("status.no_repos", user=user), text="")
             return
         stats = []
         failed = []
         for i, info in enumerate(repos):
             if cancel.is_set():
                 return
-            self._set_status(text=f"Analizuję {i + 1}/{len(repos)}: {info.name}", done=i, total=len(repos))
+            self._set_status(text=t("status.analyzing", i=i + 1, n=len(repos), name=info.name), done=i, total=len(repos))
             try:
                 stats.append(self.analyzer(info, self.cache))
             except Exception:  # jedno zepsute repozytorium nie psuje całego miasta
@@ -260,10 +266,11 @@ class Core:
             self.city_path.write_text(json.dumps(city, ensure_ascii=False), encoding="utf-8")
         except OSError:
             pass
-        note = f" (pominięte: {', '.join(failed)})" if failed else ""
+        note = t("status.skipped", names=", ".join(failed)) if failed else ""
+        lines = f"{city['totalLines']:,}".replace(",", " ")
         self._set_status(busy=False, error="", done=len(repos), total=len(repos),
-                         text=f"{len(city['districts'])} repozytoriów · {city['totalFiles']} plików · "
-                              f"{city['totalLines']:,} linii".replace(",", " ") + note)
+                         text=t("status.summary", repos=len(city["districts"]), files=city["totalFiles"],
+                                lines=lines) + note)
 
     # ---------- serwer ----------
 
@@ -318,7 +325,7 @@ class Core:
                 if field == "user":
                     value = value.lstrip("@")
                     if value and not valid_login(value):
-                        return self._send(422, json.dumps({"error": "To nie wygląda jak nazwa użytkownika GitHub."})
+                        return self._send(422, json.dumps({"error": t("gh.invalid_login")})
                                           .encode(), "application/json")
                     if value == core.settings.user and value:
                         core.refresh()
@@ -344,10 +351,9 @@ class Core:
                 self.update_release = found
                 if manual or found.version != self._update_announced:
                     self._update_announced = found.version
-                    self.update_notice = (f"Nowa wersja Kodopolis {found.version}",
-                                          "Wybierz „Pobierz nową wersję” w menu.")
+                    self.update_notice = (t("upd.new_title", version=found.version), t("upd.new_text"))
             elif manual:
-                self.update_notice = ("Kodopolis", error or f"Masz najnowszą wersję ({__version__}).")
+                self.update_notice = ("Kodopolis", error or t("upd.latest", version=__version__))
             self._changed()
 
         updates.check_in_background(REPO, APP_NAME, __version__, done)

@@ -15,13 +15,15 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from .i18n import t
+
 API = "https://api.github.com"
 USER_AGENT = "Kodopolis"
 LOGIN_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
 
 
 class GitHubError(Exception):
-    """Błąd z czytelnym opisem po polsku (pokazywany w menu)."""
+    """Błąd z czytelnym opisem (w języku aplikacji) (pokazywany w menu)."""
 
 
 @dataclass(frozen=True)
@@ -55,19 +57,19 @@ def _get(url: str, token: Optional[str], opener: Callable = urllib.request.urlop
             return json.loads(response.read().decode("utf-8")), dict(response.headers)
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise GitHubError("Nie ma takiego użytkownika na GitHubie.") from error
+            raise GitHubError(t("gh.no_user")) from error
         if error.code in (401,):
-            raise GitHubError("Token GitHub jest nieprawidłowy albo wygasł.") from error
+            raise GitHubError(t("gh.bad_token")) from error
         if error.code in (403, 429):
             reset = error.headers.get("X-RateLimit-Reset") if error.headers else None
             when = ""
             if reset and reset.isdigit():
                 minutes = max(1, round((int(reset) - time.time()) / 60))
-                when = f" Spróbuj za ok. {minutes} min"
-            raise GitHubError(f"GitHub chwilowo ograniczył liczbę zapytań.{when} albo dodaj token w menu.") from error
-        raise GitHubError(f"GitHub odpowiedział błędem {error.code}.") from error
+                when = t("gh.retry_in", minutes=minutes)
+            raise GitHubError(t("gh.rate_limited", when=when)) from error
+        raise GitHubError(t("gh.http_error", code=error.code)) from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise GitHubError("Brak połączenia z GitHubem. Sprawdź internet.") from error
+        raise GitHubError(t("gh.offline")) from error
 
 
 def list_repos(login: str, token: Optional[str] = None, include_forks: bool = False,
@@ -75,12 +77,12 @@ def list_repos(login: str, token: Optional[str] = None, include_forks: bool = Fa
     """Publiczne repozytoria użytkownika (albo organizacji), od ostatnio zmienianych."""
     login = login.strip().lstrip("@")
     if not valid_login(login):
-        raise GitHubError("To nie wygląda jak nazwa użytkownika GitHub.")
+        raise GitHubError(t("gh.invalid_login"))
     repos: list[RepoInfo] = []
     for page in range(1, 11):  # do 1000 repozytoriów
         data, _ = _get(f"{API}/users/{login}/repos?per_page=100&page={page}&type=owner&sort=pushed", token, opener)
         if not isinstance(data, list):
-            raise GitHubError("Nieoczekiwana odpowiedź GitHuba.")
+            raise GitHubError(t("gh.unexpected"))
         for item in data:
             if item.get("private"):
                 continue

@@ -3,7 +3,7 @@ import os
 import sys
 
 if sys.platform not in ("darwin", "win32"):
-    sys.exit("Kodopolis działa na macOS i Windowsie.")
+    sys.exit("Kodopolis runs on macOS and Windows.")
 
 if os.environ.get("SMOKE_TEST"):  # CI: czy spakowana aplikacja ma wszystkie moduły i pliki strony
     import certifi

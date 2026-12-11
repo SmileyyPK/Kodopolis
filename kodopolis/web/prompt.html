@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Kodopolis</title>
@@ -34,21 +34,42 @@
 <form id="form">
   <input id="value" autocomplete="off" spellcheck="false" autofocus>
   <div class="error" id="error"></div>
-  <div class="row"><button class="primary" type="submit">Zapisz</button><button class="ghost" type="button" id="cancel">Anuluj</button></div>
+  <div class="row"><button class="primary" type="submit" id="save"></button><button class="ghost" type="button" id="cancel"></button></div>
 </form>
 <script>
   const q = new URLSearchParams(location.search);
   const field = q.get("field"), key = q.get("k");
-  const copy = {
-    user: ["Użytkownik GitHub", "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.", "nazwa-uzytkownika"],
-    token: ["Token GitHub (opcjonalnie)", "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token tylko do odczytu podnosi limit. Zostaw puste, żeby usunąć.", "ghp_…"],
-  }[field] || ["Kodopolis", "", ""];
-  document.getElementById("title").innerHTML = copy[0] + "<b>.</b>";
-  document.getElementById("text").textContent = copy[1];
+  // Teksty w języku aplikacji (settings.language z /api/state, domyślnie angielski).
+  const TEXTS = {
+    en: {
+      user: ["GitHub user", "Kodopolis will build a city from their public repositories. Enter a name, e.g. torvalds.", "username"],
+      token: ["GitHub token (optional)", "Without a token GitHub allows 60 requests per hour. A read-only token raises the limit. Leave empty to remove it.", "ghp_…"],
+      save: "Save", cancel: "Cancel", failed: "Couldn't save.",
+    },
+    pl: {
+      user: ["Użytkownik GitHub", "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.", "nazwa-uzytkownika"],
+      token: ["Token GitHub (opcjonalnie)", "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token tylko do odczytu podnosi limit. Zostaw puste, żeby usunąć.", "ghp_…"],
+      save: "Zapisz", cancel: "Anuluj", failed: "Nie udało się zapisać.",
+    },
+  };
+  let T = TEXTS.en;
   const input = document.getElementById("value");
-  input.placeholder = copy[2];
+  function render(lang) {
+    T = TEXTS[lang] || TEXTS.en;
+    document.documentElement.lang = lang === "pl" ? "pl" : "en";
+    const copy = T[field] || ["Kodopolis", "", ""];
+    document.getElementById("title").innerHTML = copy[0] + "<b>.</b>";
+    document.getElementById("text").textContent = copy[1];
+    input.placeholder = copy[2];
+    document.getElementById("save").textContent = T.save;
+    document.getElementById("cancel").textContent = T.cancel;
+  }
+  render("en");
   if (field === "token") input.type = "password";
-  fetch("/api/state").then((r) => r.json()).then((s) => { if (field === "user") input.value = s.settings.user || ""; });
+  fetch("/api/state").then((r) => r.json()).then((s) => {
+    render(s.settings.language);
+    if (field === "user") input.value = s.settings.user || "";
+  });
   document.getElementById("cancel").onclick = () => window.close();
   document.getElementById("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -56,7 +77,7 @@
       body: JSON.stringify({ k: key, field, value: input.value }) });
     if (r.ok) return window.close();
     const body = await r.json().catch(() => ({}));
-    document.getElementById("error").textContent = body.error || "Nie udało się zapisać.";
+    document.getElementById("error").textContent = body.error || T.failed;
   };
 </script>
 </body>
