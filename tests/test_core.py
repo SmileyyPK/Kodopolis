@@ -132,7 +132,7 @@ def test_manual_update_check_reports_up_to_date(tmp_path, monkeypatch):
     core = core_module.Core(tmp_path / "data", tmp_path / "cache")
     core.check_updates(manual=True)
     assert core.update_release is None
-    assert "najnowszą" in core.update_notice[1]
+    assert "latest version" in core.update_notice[1]
 
 
 LEFT = Monitor("\\\\.\\DISPLAY2", "Monitor 2", -1920, 0, 1920, 1080)
@@ -158,7 +158,8 @@ def test_monitor_choices_labels():
     twin = Monitor("b", "DELL", 1920, 0, 1920, 1080)
     options = monitor_choices([Monitor("a", "DELL", 0, 0, 1920, 1080, primary=True), twin])
     assert list(options) == ["main", "a", "b", "all"]
-    assert options["a"] == "DELL (1920×1080, główny)" and options["b"] == "DELL (1920×1080)"
+    assert options["a"] == "DELL (1920×1080, main)" and options["b"] == "DELL (1920×1080)"
+    assert options["main"] == "Main display" and options["all"] == "All displays"
     same = monitor_choices([Monitor("a", "DELL", 0, 0, 1920, 1080), Monitor("b", "DELL", 1920, 0, 1920, 1080)])
     assert same["b"].endswith("#2")
 

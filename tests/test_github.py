@@ -44,11 +44,21 @@ def test_lists_repos_with_paging_and_filters():
     assert len(list_repos("ktos", include_forks=True, opener=opener)) == 102
 
 
-@pytest.mark.parametrize("code,text", [(404, "Nie ma takiego"), (403, "ograniczył"), (401, "Token")])
+@pytest.mark.parametrize("code,text", [(404, "no such user"), (403, "limiting"), (401, "token")])
 def test_errors_are_explained(code, text):
     def opener(request, timeout):
         raise urllib.error.HTTPError(request.full_url, code, "err", {"X-RateLimit-Reset": "0"}, None)
     with pytest.raises(GitHubError, match=text):
+        list_repos("ktos", opener=opener)
+
+
+def test_errors_in_polish():
+    from kodopolis.i18n import set_language
+
+    def opener(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "err", {}, None)
+    set_language("pl")
+    with pytest.raises(GitHubError, match="Nie ma takiego"):
         list_repos("ktos", opener=opener)
 
 
