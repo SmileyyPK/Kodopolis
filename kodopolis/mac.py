@@ -103,6 +103,7 @@ class AppDelegate(NSObject):
         if self is None:
             return None
         self.core = core
+        self.open_settings = False  # SmileyyHub --settings: po starcie rozwijamy menu z ustawieniami
         self.url = core.start_server()
         self.windows = []
         self.preview = None
@@ -135,6 +136,13 @@ class AppDelegate(NSObject):
             self.core.refresh()
         if not self.core.settings.user:
             self.askUser_(None)
+        elif self.open_settings:
+            self.performSelector_withObject_afterDelay_("showMenu:", None, 0.6)
+
+    def showMenu_(self, _sender):
+        """Ustawienia Kodopolis są w menu na pasku menu: rozwijamy je tak, jakby kliknięto ikonę."""
+        NSApp.activateIgnoringOtherApps_(True)
+        self.status_item.button().performClick_(None)
 
     def tick_(self, _timer):
         notice, self.core.update_notice = self.core.update_notice, None
@@ -349,11 +357,12 @@ class AppDelegate(NSObject):
         NSApp.terminate_(None)
 
 
-def run() -> None:
+def run(open_settings: bool = False) -> None:
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)  # bez ikony w Docku
     core = Core()
     delegate = AppDelegate.alloc().initWithCore_(core)
+    delegate.open_settings = open_settings
     app.setDelegate_(delegate)
     core.listeners.append(lambda: None)
     core.start_update_checks()

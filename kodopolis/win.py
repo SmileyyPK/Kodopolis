@@ -186,7 +186,7 @@ def set_login(enabled: bool) -> None:
 # ---------- aplikacja ----------
 
 class WindowsApp:
-    def __init__(self) -> None:
+    def __init__(self, open_settings: bool = False) -> None:
         import webview
         self.webview = webview
         self.core = Core()
@@ -196,6 +196,7 @@ class WindowsApp:
         self.icon = None
         self.menu_language = get_language()  # menu zasobnika budujemy od nowa po zmianie języka
         self._stopping = threading.Event()
+        self.open_settings = open_settings  # SmileyyHub --settings: po starcie rozwijamy menu zasobnika
 
     def run(self) -> None:
         wv = self.webview
@@ -217,6 +218,22 @@ class WindowsApp:
             self.core.refresh()
         if not self.core.settings.user:
             self.ask("user")
+        elif self.open_settings:
+            threading.Thread(target=self.show_menu, name="menu", daemon=True).start()
+
+    def show_menu(self) -> None:
+        """Ustawienia Kodopolis są w menu zasobnika: gdy ikona już jest, prosimy ją o pokazanie menu,
+        tak jak po kliknięciu prawym przyciskiem (komunikat trafia do wątku zasobnika)."""
+        import time
+
+        from pystray._util import win32 as tray_win32
+        for _ in range(50):
+            hwnd = getattr(self.icon, "_hwnd", None)
+            if hwnd and self.icon.visible:
+                time.sleep(0.3)
+                tray_win32.PostMessage(hwnd, tray_win32.WM_NOTIFY, 0, tray_win32.WM_RBUTTONUP)
+                return
+            time.sleep(0.1)
 
     def _pin(self, only_if_needed: bool = False) -> None:
         if self.wallpaper is None or not self.core.settings.wallpaper:
@@ -385,7 +402,7 @@ def dpi_aware() -> None:
         user32.SetProcessDPIAware()
 
 
-def run() -> None:
+def run(open_settings: bool = False) -> None:
     dpi_aware()
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
@@ -395,7 +412,7 @@ def run() -> None:
         set_language(Settings.load(data_dir() / "settings.json").language)
         user32.MessageBoxW(None, t("app.already_running"), "Kodopolis", 0x40)
         return
-    WindowsApp().run()
+    WindowsApp(open_settings).run()
 
 
 _mutex = None
