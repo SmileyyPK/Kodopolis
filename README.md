@@ -112,6 +112,10 @@ built into Windows 10 and 11.
 
 On Windows, double-clicking the tray icon opens the user dialog.
 
+**Started from [SmileyyHub](https://github.com/SmileyyPK/SmileyyHub).** The hub passes `--language en|pl`
+(saved like **Language** in the menu) and, for **Open full settings**, `--settings`: the settings live in this
+menu, so Kodopolis opens it by itself right after starting (or asks for the GitHub user when none is set yet).
+
 ## 🔎 How it counts
 
 1. **The repository list** comes from the GitHub API: the user's public repositories, without empty ones and
