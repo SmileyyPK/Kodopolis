@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 from . import APP_NAME, REPO, __version__, updates
 from .analyze import analyze_repo
 from .github import GitHubError, list_repos
+from .i18n import DEFAULT_LANGUAGE, LANGUAGES, set_language
 from .layout import build_city
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -102,8 +103,10 @@ class Settings:
     fps: int = 30
     wallpaper: bool = True
     monitor: str = MAIN_MONITOR  # „main”, „all” albo identyfikator monitora (pick_monitors)
+    language: str = DEFAULT_LANGUAGE  # "en" (domyślnie) albo "pl"
 
-    CHOICES = {"style": STYLES, "speed": SPEEDS, "height": HEIGHTS, "max_repos": REPO_LIMITS, "fps": FPS}
+    CHOICES = {"style": STYLES, "speed": SPEEDS, "height": HEIGHTS, "max_repos": REPO_LIMITS, "fps": FPS,
+               "language": LANGUAGES}
 
     @classmethod
     def load(cls, path: Path) -> "Settings":
@@ -155,6 +158,7 @@ class Core:
         self.settings_path = self.dir / "settings.json"
         self.city_path = self.dir / "city.json"
         self.settings = Settings.load(self.settings_path)
+        set_language(self.settings.language)
         self.status = Status()
         self.city: Optional[dict] = None
         try:
@@ -197,6 +201,8 @@ class Core:
             if key in ("user", "include_forks", "max_repos", "token") and getattr(self.settings, key) != value:
                 refresh = True
             setattr(self.settings, key, value)
+            if key == "language":
+                set_language(value)
         self.settings.save(self.settings_path)
         self._changed()
         if refresh and self.settings.user:
