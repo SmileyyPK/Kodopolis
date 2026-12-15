@@ -67,7 +67,7 @@ All settings live in the menu. There is no app window.
 | 🖥️ | **Multiple displays** | Choose where the wallpaper goes: the main display, one specific display or all of them (on the Mac also on every desktop). |
 | 🌐 | **English or Polish** | English by default; switch to Polish under **Language** in the menu. The menu and the wallpaper texts change right away. |
 | 🚀 | **Open at login** | One switch in the menu. |
-| 🔔 | **Update notification** | On start and once a day it checks GitHub for a new version. If there is one, it tells you and **Download new version** appears in the menu. |
+| 🔔 | **Update notification** | On start and once a day it checks GitHub for a new version. If there is one, it tells you and **Update to … now** appears in the menu: Kodopolis downloads it, checks it, replaces itself and opens again. |
 | 🔋 | **Power-friendly** | 30 frames per second by default, a hidden wallpaper draws nothing, and repositories are only downloaded again after they change. |
 
 ## 📥 Download
@@ -108,7 +108,7 @@ built into Windows 10 and 11.
 | **GitHub token…** | Optional, for a higher request limit (see below). |
 | **Open at login** (Windows: **Start with Windows**) | Starts together with the system. |
 | **Language** | English (default) or Polski. Saved with the other settings and applied immediately. |
-| **Check for updates…** | Asks GitHub for a new version. If there is one, the item turns into **Download new version**. |
+| **Check for updates…** | Asks GitHub for a new version. If there is one, the item turns into **Update to … now**. |
 
 On Windows, double-clicking the tray icon opens the user dialog.
 
@@ -200,6 +200,7 @@ kodopolis/
 ├── win.py             // Windows: wallpaper (WebView2 under the desktop icons) and the tray menu
 ├── icons.py           // app icon drawn with Pillow
 ├── updates.py         // update check (GitHub Releases)
+├── selfupdate.py      // one-click update: verified download, swap after quitting, restart
 └── web/
     ├── index.html     // wallpaper: labels, legend
     ├── city.js        // the city in Three.js: buildings, districts, camera, animations, styles, texts
