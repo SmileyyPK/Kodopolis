@@ -214,7 +214,7 @@ repopolis/
 Version 1.6.0 renamed the app from Kodopolis to Repopolis. On first start it moves the settings, the saved city
 and the repository cache to the new `Repopolis` folders and swaps the old open-at-login entry for the new one
 (`legacy.py`). After an in-app update the file may still be called `Kodopolis.app` / `Kodopolis-Windows.exe`;
-you can rename it.
+you can rename it. Releases after 1.6.0 no longer include a copy under the old file name, so Kodopolis itself won't find new versions: download Repopolis once from Releases.
 
 ## Uninstall
 
