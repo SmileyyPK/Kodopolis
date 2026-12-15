@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from kodopolis.icons import app_icon, tray_icon
+from repopolis.icons import app_icon, tray_icon
 
 
 def test_icons():
@@ -13,7 +13,7 @@ def test_icons():
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="tylko macOS")
 def test_mac_module(tmp_path, monkeypatch):
-    from kodopolis import mac
+    from repopolis import mac
     monkeypatch.setattr(mac, "LAUNCH_AGENT", tmp_path / "agent.plist")
     assert not mac.login_enabled()
     mac.set_login(True)
@@ -26,7 +26,7 @@ def test_mac_module(tmp_path, monkeypatch):
 def test_windows_module():
     import webview  # noqa: F401
 
-    from kodopolis import win
+    from repopolis import win
     assert callable(win.pin_to_desktop) and win.desktop_layer() is not None
     monitors = win.list_monitors()
     assert monitors and monitors[0].primary and all(m.width > 0 and m.height > 0 for m in monitors)
@@ -36,18 +36,18 @@ def test_windows_module():
 
 def test_hub_arguments(tmp_path, monkeypatch):
     """SmileyyHub: --language zapisuje język w settings.json, --settings trafia do run()."""
-    from kodopolis import __main__ as entry
-    from kodopolis.core import Settings
-    module = "kodopolis.mac" if sys.platform == "darwin" else "kodopolis.win"
+    from repopolis import __main__ as entry
+    from repopolis.core import Settings
+    module = "repopolis.mac" if sys.platform == "darwin" else "repopolis.win"
     if sys.platform not in ("darwin", "win32"):
         pytest.skip("tylko macOS i Windows")
     calls = []
-    monkeypatch.setattr("kodopolis.core.data_dir", lambda: tmp_path)
+    monkeypatch.setattr("repopolis.core.data_dir", lambda: tmp_path)
     monkeypatch.setattr(f"{module}.run", lambda open_settings=False: calls.append(open_settings))
-    monkeypatch.setattr("sys.argv", ["kodopolis", "--language", "pl", "--settings"])
+    monkeypatch.setattr("sys.argv", ["repopolis", "--language", "pl", "--settings"])
     entry.main()
     assert calls == [True]
     assert Settings.load(tmp_path / "settings.json").language == "pl"
-    monkeypatch.setattr("sys.argv", ["kodopolis"])
+    monkeypatch.setattr("sys.argv", ["repopolis"])
     entry.main()
     assert calls == [True, False]

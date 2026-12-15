@@ -1,7 +1,7 @@
 from dulwich import porcelain
 from dulwich.repo import Repo
 
-from kodopolis.analyze import count_lines, counted, stats_from_repo
+from repopolis.analyze import count_lines, counted, stats_from_repo
 
 
 def test_counted():

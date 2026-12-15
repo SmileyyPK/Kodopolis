@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Kodopolis</title>
+<title>Repopolis</title>
 <style>
   @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Medium.ttf"); font-weight: 500; }
   @font-face { font-family: "Space Grotesk"; src: url("vendor/SpaceGrotesk-Bold.ttf"); font-weight: 700; }
@@ -28,7 +28,7 @@
 </style>
 </head>
 <body>
-<div class="kicker"><i></i>Kodopolis</div>
+<div class="kicker"><i></i>Repopolis</div>
 <h1 id="title"></h1>
 <p id="text"></p>
 <form id="form">
@@ -42,12 +42,12 @@
   // Teksty w języku aplikacji (settings.language z /api/state, domyślnie angielski).
   const TEXTS = {
     en: {
-      user: ["GitHub user", "Kodopolis will build a city from their public repositories. Enter a name, e.g. torvalds.", "username"],
+      user: ["GitHub user", "Repopolis will build a city from their public repositories. Enter a name, e.g. torvalds.", "username"],
       token: ["GitHub token (optional)", "Without a token GitHub allows 60 requests per hour. A read-only token raises the limit. Leave empty to remove it.", "ghp_…"],
       save: "Save", cancel: "Cancel", failed: "Couldn't save.",
     },
     pl: {
-      user: ["Użytkownik GitHub", "Kodopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.", "nazwa-uzytkownika"],
+      user: ["Użytkownik GitHub", "Repopolis zbuduje miasto z jego publicznych repozytoriów. Wpisz nazwę, np. torvalds.", "nazwa-uzytkownika"],
       token: ["Token GitHub (opcjonalnie)", "Bez tokenu GitHub pozwala na 60 zapytań na godzinę. Token tylko do odczytu podnosi limit. Zostaw puste, żeby usunąć.", "ghp_…"],
       save: "Zapisz", cancel: "Anuluj", failed: "Nie udało się zapisać.",
     },
@@ -57,7 +57,7 @@
   function render(lang) {
     T = TEXTS[lang] || TEXTS.en;
     document.documentElement.lang = lang === "pl" ? "pl" : "en";
-    const copy = T[field] || ["Kodopolis", "", ""];
+    const copy = T[field] || ["Repopolis", "", ""];
     document.getElementById("title").innerHTML = copy[0] + "<b>.</b>";
     document.getElementById("text").textContent = copy[1];
     input.placeholder = copy[2];

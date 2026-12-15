@@ -21,9 +21,9 @@ from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, Set
                    labels, monitor_choices, pick_monitors)
 from .i18n import LANGUAGES, get_language, set_language, t
 
-REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
+REPO_URL = "https://github.com/SmileyyPK/Repopolis"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE = "Kodopolis"
+RUN_VALUE = "Repopolis"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
 if user32 is not None:
@@ -222,7 +222,7 @@ class WindowsApp:
             threading.Thread(target=self.show_menu, name="menu", daemon=True).start()
 
     def show_menu(self) -> None:
-        """Ustawienia Kodopolis są w menu zasobnika: gdy ikona już jest, prosimy ją o pokazanie menu,
+        """Ustawienia Repopolis są w menu zasobnika: gdy ikona już jest, prosimy ją o pokazanie menu,
         tak jak po kliknięciu prawym przyciskiem (komunikat trafia do wątku zasobnika)."""
         import time
 
@@ -268,7 +268,7 @@ class WindowsApp:
 
         from .icons import tray_icon
         image: Image.Image = tray_icon()
-        self.icon = pystray.Icon("Kodopolis", image, "Kodopolis", self._menu())
+        self.icon = pystray.Icon("Repopolis", image, "Repopolis", self._menu())
         self.icon.run()
 
     def _changed(self) -> None:
@@ -279,7 +279,7 @@ class WindowsApp:
             self.icon.notify(text, title)
         if self.icon is not None:
             s = self.core.status
-            self.icon.title = (s.text if s.busy else s.error or "Kodopolis")[:120]
+            self.icon.title = (s.text if s.busy else s.error or "Repopolis")[:120]
             if self.menu_language != get_language():
                 self.menu_language = get_language()
                 self.icon.menu = self._menu()  # setter pystray sam odświeża menu
@@ -314,7 +314,7 @@ class WindowsApp:
             return s.text if s.busy else (f"⚠ {s.error}" if s.error else (s.text or t("status.ready")))
 
         return Menu(
-            Item(lambda _i: f"Kodopolis · @{core.settings.user}" if core.settings.user else "Kodopolis", None,
+            Item(lambda _i: f"Repopolis · @{core.settings.user}" if core.settings.user else "Repopolis", None,
                  enabled=False),
             Item(status_text, None, enabled=False),
             Menu.SEPARATOR,
@@ -357,7 +357,7 @@ class WindowsApp:
     def ask(self, field: str) -> None:
         """Małe okno z polem (strona prompt.html) – pywebview nie ma własnych okien dialogowych."""
         url = f"{self.url}prompt.html?field={field}&k={self.core.secret}"
-        self.webview.create_window("Kodopolis", url, width=460, height=300, resizable=False,
+        self.webview.create_window("Repopolis", url, width=460, height=300, resizable=False,
                                    background_color="#070708", on_top=True)
 
     def show_wallpaper(self, visible: bool) -> None:
@@ -408,10 +408,10 @@ def run(open_settings: bool = False) -> None:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     global _mutex
-    _mutex = kernel32.CreateMutexW(None, False, "Local\\Kodopolis-SmileyyPK")
+    _mutex = kernel32.CreateMutexW(None, False, "Local\\Repopolis-SmileyyPK")
     if ctypes.get_last_error() == 183:  # już działa
         set_language(Settings.load(data_dir() / "settings.json").language)
-        user32.MessageBoxW(None, t("app.already_running"), "Kodopolis", 0x40)
+        user32.MessageBoxW(None, t("app.already_running"), "Repopolis", 0x40)
         return
     WindowsApp(open_settings).run()
 

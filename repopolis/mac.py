@@ -28,17 +28,17 @@ from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, lab
                    pick_monitors)
 from .i18n import LANGUAGES, t
 
-LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "pl.smileyy.kodopolis.plist"
-REPO_URL = "https://github.com/SmileyyPK/Kodopolis"
+LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "pl.smileyy.repopolis.plist"
+REPO_URL = "https://github.com/SmileyyPK/Repopolis"
 
 
 # ---------- start przy logowaniu ----------
 
 def launch_command() -> list[str]:
     if getattr(sys, "frozen", False):
-        app = Path(sys.executable).resolve().parents[2]  # Kodopolis.app/Contents/MacOS/Kodopolis
+        app = Path(sys.executable).resolve().parents[2]  # Repopolis.app/Contents/MacOS/Repopolis
         return ["/usr/bin/open", "-a", str(app)]
-    return [sys.executable, "-m", "kodopolis"]
+    return [sys.executable, "-m", "repopolis"]
 
 
 def login_enabled() -> bool:
@@ -49,7 +49,7 @@ def set_login(enabled: bool) -> None:
     """Agent użytkownika w ~/Library/LaunchAgents – działa bez uprawnień administratora."""
     if enabled:
         LAUNCH_AGENT.parent.mkdir(parents=True, exist_ok=True)
-        plist = {"Label": "pl.smileyy.kodopolis", "ProgramArguments": launch_command(), "RunAtLoad": True,
+        plist = {"Label": "pl.smileyy.repopolis", "ProgramArguments": launch_command(), "RunAtLoad": True,
                  "ProcessType": "Interactive"}
         if not getattr(sys, "frozen", False):
             plist["WorkingDirectory"] = str(Path(__file__).resolve().parents[1])
@@ -114,12 +114,12 @@ class AppDelegate(NSObject):
 
     def applicationDidFinishLaunching_(self, _note):
         self.status_item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
-        image = NSImage.imageWithSystemSymbolName_accessibilityDescription_("building.2.fill", "Kodopolis")
+        image = NSImage.imageWithSystemSymbolName_accessibilityDescription_("building.2.fill", "Repopolis")
         if image is not None:
             image.setTemplate_(True)
             self.status_item.button().setImage_(image)
         else:
-            self.status_item.button().setTitle_("Kodopolis")
+            self.status_item.button().setTitle_("Repopolis")
         self.menu = NSMenu.alloc().init()
         self.menu.setDelegate_(self)
         self.menu.setAutoenablesItems_(False)
@@ -140,7 +140,7 @@ class AppDelegate(NSObject):
             self.performSelector_withObject_afterDelay_("showMenu:", None, 0.6)
 
     def showMenu_(self, _sender):
-        """Ustawienia Kodopolis są w menu na pasku menu: rozwijamy je tak, jakby kliknięto ikonę."""
+        """Ustawienia Repopolis są w menu na pasku menu: rozwijamy je tak, jakby kliknięto ikonę."""
         NSApp.activateIgnoringOtherApps_(True)
         self.status_item.button().performClick_(None)
 
@@ -152,8 +152,8 @@ class AppDelegate(NSObject):
             return
         self.last_version = self.core.version
         s = self.core.status
-        tip = s.text if s.busy else (s.error or (f"Kodopolis · @{self.core.settings.user}" if self.core.settings.user
-                                                  else "Kodopolis"))
+        tip = s.text if s.busy else (s.error or (f"Repopolis · @{self.core.settings.user}" if self.core.settings.user
+                                                  else "Repopolis"))
         self.status_item.button().setToolTip_(tip)
 
     # ---------- tapeta ----------
@@ -212,7 +212,7 @@ class AppDelegate(NSObject):
         m = self.menu
         m.removeAllItems()
         s, st = self.core.settings, self.core.status
-        self.item(m, f"Kodopolis · @{s.user}" if s.user else "Kodopolis", enabled=False)
+        self.item(m, f"Repopolis · @{s.user}" if s.user else "Repopolis", enabled=False)
         if st.busy:
             self.item(m, st.text, enabled=False)
         elif st.error:

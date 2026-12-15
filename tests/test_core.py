@@ -5,9 +5,9 @@ import urllib.request
 
 import pytest
 
-from kodopolis.analyze import FileStat, RepoStats
-from kodopolis.core import Core, Monitor, Settings, bounding_box, monitor_choices, pick_monitors
-from kodopolis.github import GitHubError, RepoInfo
+from repopolis.analyze import FileStat, RepoStats
+from repopolis.core import Core, Monitor, Settings, bounding_box, monitor_choices, pick_monitors
+from repopolis.github import GitHubError, RepoInfo
 
 
 def info(name):
@@ -85,7 +85,7 @@ def test_server(tmp_path):
     base = core.start_server()
     try:
         status, kind, body = get(base)
-        assert status == 200 and b"Kodopolis" in body
+        assert status == 200 and b"Repopolis" in body
         assert get(base + "city.js")[1] == "text/javascript"
         state = json.loads(get(base + "api/state")[2])
         assert state["settings"]["user"] == "" and "token" not in state["settings"]
@@ -106,8 +106,8 @@ def test_server(tmp_path):
 
 
 def test_update_check_keeps_release_and_notice(tmp_path, monkeypatch):
-    from kodopolis import core as core_module
-    from kodopolis.updates import Release
+    from repopolis import core as core_module
+    from repopolis.updates import Release
 
     found = Release("9.0.0", "https://p", "https://d")
     monkeypatch.setattr(core_module.updates, "check_in_background",
@@ -125,7 +125,7 @@ def test_update_check_keeps_release_and_notice(tmp_path, monkeypatch):
 
 
 def test_manual_update_check_reports_up_to_date(tmp_path, monkeypatch):
-    from kodopolis import core as core_module
+    from repopolis import core as core_module
 
     monkeypatch.setattr(core_module.updates, "check_in_background",
                         lambda repo, app, current, on_result, **kw: on_result(None, None))

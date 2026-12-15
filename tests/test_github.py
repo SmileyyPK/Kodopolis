@@ -4,7 +4,7 @@ import urllib.error
 
 import pytest
 
-from kodopolis.github import GitHubError, list_repos, valid_login
+from repopolis.github import GitHubError, list_repos, valid_login
 
 
 class Response(io.BytesIO):
@@ -53,7 +53,7 @@ def test_errors_are_explained(code, text):
 
 
 def test_errors_in_polish():
-    from kodopolis.i18n import set_language
+    from repopolis.i18n import set_language
 
     def opener(request, timeout):
         raise urllib.error.HTTPError(request.full_url, 404, "err", {}, None)

@@ -1,5 +1,5 @@
-from kodopolis.analyze import FileStat, RepoStats
-from kodopolis.layout import CELL, build_city, heat
+from repopolis.analyze import FileStat, RepoStats
+from repopolis.layout import CELL, build_city, heat
 
 
 def repo(name, n, changes=0):

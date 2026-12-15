@@ -1,6 +1,6 @@
 name: release
 
-# Buduje Kodopolis do pobrania (macOS Apple Silicon, macOS Intel, Windows).
+# Buduje Repopolis do pobrania (macOS Apple Silicon, macOS Intel, Windows).
 # Wypchnięcie tagu, np. `git tag v1.0.1 && git push --tags`, publikuje je w Releases.
 # Uruchomienie ręczne (Actions -> release -> Run workflow) tylko buduje i testuje.
 on:

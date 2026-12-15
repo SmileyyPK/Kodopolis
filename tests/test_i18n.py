@@ -3,11 +3,11 @@ import json
 import re
 from pathlib import Path
 
-from kodopolis import i18n
-from kodopolis.core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Settings, labels, monitor_choices
-from kodopolis.i18n import LANGUAGES, STRINGS, get_language, set_language, t
+from repopolis import i18n
+from repopolis.core import FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Settings, labels, monitor_choices
+from repopolis.i18n import LANGUAGES, STRINGS, get_language, set_language, t
 
-WEB = Path(__file__).resolve().parents[1] / "kodopolis" / "web"
+WEB = Path(__file__).resolve().parents[1] / "repopolis" / "web"
 
 
 def placeholders(text: str) -> set[str]:

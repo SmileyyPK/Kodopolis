@@ -8,7 +8,7 @@ import unittest
 import urllib.error
 from unittest import mock
 
-from kodopolis import updates
+from repopolis import updates
 
 
 def fake_opener(payload=None, error=None):

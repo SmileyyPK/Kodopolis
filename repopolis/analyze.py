@@ -122,7 +122,7 @@ def sync_clone(clone_url: str, folder: Path, pushed_at: str, shallow: bool = Fal
     from dulwich import porcelain
     from dulwich.repo import Repo
 
-    marker = folder / "kodopolis.json"
+    marker = folder / "repopolis.json"
     if folder.exists():
         try:
             if json.loads(marker.read_text(encoding="utf-8")).get("pushed_at") == pushed_at:

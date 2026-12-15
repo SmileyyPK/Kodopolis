@@ -2,7 +2,7 @@
 
 import unittest
 
-from kodopolis.hub import parse
+from repopolis.hub import parse
 
 
 class HubArgsTest(unittest.TestCase):

@@ -1,9 +1,12 @@
-"""python -m kodopolis"""
+"""python -m repopolis"""
 import sys
 
 
 def main() -> None:
     from .hub import parse
+    from .legacy import migrate
+
+    migrate()  # dane i autostart ze starej nazwy (Kodopolis) przechodzą na Repopolis
 
     hub = parse(sys.argv[1:])  # SmileyyHub: --settings, --language en|pl
     if sys.platform == "darwin":
@@ -11,7 +14,7 @@ def main() -> None:
     elif sys.platform == "win32":
         from .win import run
     else:
-        sys.exit("Kodopolis runs on macOS and Windows.")
+        sys.exit("Repopolis runs on macOS and Windows.")
     if hub.language:
         save_language(hub.language)
     run(open_settings=hub.settings)

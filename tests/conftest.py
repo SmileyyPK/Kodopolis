@@ -1,7 +1,7 @@
 """Every test starts in the default language (English): the language is a module-level setting."""
 import pytest
 
-from kodopolis import i18n
+from repopolis import i18n
 
 
 @pytest.fixture(autouse=True)

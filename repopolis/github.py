@@ -18,7 +18,7 @@ from typing import Callable, Optional
 from .i18n import t
 
 API = "https://api.github.com"
-USER_AGENT = "Kodopolis"
+USER_AGENT = "Repopolis"
 LOGIN_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
 
 

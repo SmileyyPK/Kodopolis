@@ -1,4 +1,4 @@
-"""Ikona Kodopolis rysowana w Pillow: panorama miasta na ciemnym kafelku, jak ikony innych aplikacji."""
+"""Ikona Repopolis rysowana w Pillow: panorama miasta na ciemnym kafelku, jak ikony innych aplikacji."""
 
 from __future__ import annotations
 

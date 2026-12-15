@@ -84,16 +84,16 @@ def monitor_choices(monitors: list[Monitor]) -> dict[str, str]:
 
 def data_dir() -> Path:
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Kodopolis"
+        return Path.home() / "Library" / "Application Support" / "Repopolis"
     appdata = os.environ.get("APPDATA")
-    return Path(appdata) / "Kodopolis" if appdata else Path.home() / ".kodopolis"
+    return Path(appdata) / "Repopolis" if appdata else Path.home() / ".repopolis"
 
 
 def cache_dir() -> Path:
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Caches" / "Kodopolis"
+        return Path.home() / "Library" / "Caches" / "Repopolis"
     local = os.environ.get("LOCALAPPDATA")
-    return Path(local) / "Kodopolis" / "repos" if local else Path.home() / ".kodopolis" / "repos"
+    return Path(local) / "Repopolis" / "repos" if local else Path.home() / ".repopolis" / "repos"
 
 
 @dataclass
@@ -355,7 +355,7 @@ class Core:
                     self._update_announced = found.version
                     self.update_notice = (t("upd.new_title", version=found.version), t("upd.new_text"))
             elif manual:
-                self.update_notice = ("Kodopolis", error or t("upd.latest", version=__version__))
+                self.update_notice = ("Repopolis", error or t("upd.latest", version=__version__))
             self._changed()
 
         updates.check_in_background(REPO, APP_NAME, __version__, done)
@@ -374,13 +374,13 @@ class Core:
 
         def failed(text: str) -> None:
             self.update_status = ""
-            self.update_notice = ("Kodopolis", text)
+            self.update_notice = ("Repopolis", text)
             self._changed()
 
         selfupdate.update_or_open(self.update_release, open_url, status, quit_app, on_failed=failed)
 
     def start_update_checks(self, every: float = 24 * 60 * 60) -> None:
-        """Kodopolis działa w tle całymi dniami: sprawdza przy starcie i raz na dobę."""
+        """Repopolis działa w tle całymi dniami: sprawdza przy starcie i raz na dobę."""
         if not updates.auto_check_allowed():
             return
 

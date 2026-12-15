@@ -1,4 +1,4 @@
-// Kodopolis – miasto z kodu. Każde repozytorium to dzielnica, każdy plik to budynek:
+// Repopolis – miasto z kodu. Każde repozytorium to dzielnica, każdy plik to budynek:
 // wysokość = liczba linii, kolor = jak często plik się zmieniał. Dane i ustawienia przychodzą
 // z aplikacji (Python) przez /api/state i /api/city na 127.0.0.1.
 import * as THREE from "./vendor/three.module.min.js";
@@ -257,7 +257,7 @@ function updateHud(status) {
   }
   hud.classList.toggle("hidden", !city);
   if (!city) return;
-  document.getElementById("kicker").textContent = status?.busy ? status.text : `Kodopolis · ${city.generated || ""}`;
+  document.getElementById("kicker").textContent = status?.busy ? status.text : `Repopolis · ${city.generated || ""}`;
   document.getElementById("title").innerHTML = `@${city.user}<b>.</b>`;
   document.getElementById("subtitle").textContent =
     T.subtitle(city.districts.length, city.totalFiles, city.totalLines.toLocaleString(T.locale));
