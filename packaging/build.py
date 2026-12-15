@@ -21,9 +21,6 @@ from pathlib import Path
 
 # --- ustawienia tej aplikacji ------------------------------------------------
 APP_NAME = "Repopolis"
-# Dawna nazwa (Kodopolis, do wersji 1.5). Zainstalowane stare wersje szukają aktualizacji pod tą nazwą
-# pliku, więc wydanie dołącza też kopię z dawną nazwą. Usuń, gdy nikt nie używa już starych wersji.
-LEGACY_NAME = "Kodopolis"
 ENTRY = "packaging/entry.py"
 BUNDLE_ID = "pl.smileyy.repopolis"
 WINDOWED = True          # False = program konsolowy (okno terminala)
@@ -116,10 +113,6 @@ def main() -> None:
         smoke_test(exe)
         out = UPLOAD / f"{APP_NAME}-{target}.exe"
         shutil.copy2(exe, out)
-    if LEGACY_NAME:
-        legacy = out.with_name(out.name.replace(APP_NAME, LEGACY_NAME, 1))
-        shutil.copy2(out, legacy)
-        print(f"Kopia dla starszych wersji: {legacy.name}")
     print(f"\nGotowe: {out}  ({out.stat().st_size / 1e6:.1f} MB)")
 
 
