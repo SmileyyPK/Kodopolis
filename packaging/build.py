@@ -5,7 +5,7 @@ Użycie (z katalogu głównego repozytorium):
     python packaging/build.py                # platforma wykrywana automatycznie
     python packaging/build.py macOS-Intel    # własna nazwa platformy w nazwie pliku
 
-Wynik trafia do dist/upload/, np. Kodopolis-macOS-AppleSilicon.zip albo Kodopolis-Windows.exe.
+Wynik trafia do dist/upload/, np. Repopolis-macOS-AppleSilicon.zip albo Repopolis-Windows.exe.
 Na GitHubie robi to automatycznie workflow .github/workflows/release.yml
 po wypchnięciu tagu wersji, np. `git tag v1.0.1 && git push --tags`.
 """
@@ -20,14 +20,17 @@ import sys
 from pathlib import Path
 
 # --- ustawienia tej aplikacji ------------------------------------------------
-APP_NAME = "Kodopolis"
+APP_NAME = "Repopolis"
+# Dawna nazwa (Kodopolis, do wersji 1.5). Zainstalowane stare wersje szukają aktualizacji pod tą nazwą
+# pliku, więc wydanie dołącza też kopię z dawną nazwą. Usuń, gdy nikt nie używa już starych wersji.
+LEGACY_NAME = "Kodopolis"
 ENTRY = "packaging/entry.py"
-BUNDLE_ID = "pl.smileyy.kodopolis"
+BUNDLE_ID = "pl.smileyy.repopolis"
 WINDOWED = True          # False = program konsolowy (okno terminala)
 MENU_BAR_APP = True       # macOS: bez ikony w Docku, tylko w pasku menu
-_PKG = Path(__file__).resolve().parent.parent / "kodopolis"
-EXTRA_ARGS = ['--add-data', f"{_PKG / 'web'}{os.pathsep}kodopolis/web",
-              '--add-data', f"{_PKG / 'assets'}{os.pathsep}kodopolis/assets",
+_PKG = Path(__file__).resolve().parent.parent / "repopolis"
+EXTRA_ARGS = ['--add-data', f"{_PKG / 'web'}{os.pathsep}repopolis/web",
+              '--add-data', f"{_PKG / 'assets'}{os.pathsep}repopolis/assets",
               '--collect-submodules', 'dulwich']
 MAC_ARGS = ['--hidden-import', 'WebKit', '--hidden-import', 'Quartz']
 WIN_ARGS = ['--hidden-import', 'pystray._win32', '--collect-all', 'webview']
@@ -73,10 +76,10 @@ def main() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(ROOT / "build", ignore_errors=True)
     UPLOAD.mkdir(parents=True)
-    (ROOT / "kodopolis" / "_build_version.py").write_text(f'VERSION = "{version()}"\n', encoding="utf-8")
+    (ROOT / "repopolis" / "_build_version.py").write_text(f'VERSION = "{version()}"\n', encoding="utf-8")
 
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
-            "--name", APP_NAME, "--icon", ROOT / "kodopolis" / "assets" / ("icon.ico" if IS_WIN else "icon.png"),
+            "--name", APP_NAME, "--icon", ROOT / "repopolis" / "assets" / ("icon.ico" if IS_WIN else "icon.png"),
             "--specpath", ROOT / "build", *EXTRA_ARGS,
             "--windowed" if WINDOWED else "--console"]
     if IS_MAC:
@@ -113,6 +116,10 @@ def main() -> None:
         smoke_test(exe)
         out = UPLOAD / f"{APP_NAME}-{target}.exe"
         shutil.copy2(exe, out)
+    if LEGACY_NAME:
+        legacy = out.with_name(out.name.replace(APP_NAME, LEGACY_NAME, 1))
+        shutil.copy2(out, legacy)
+        print(f"Kopia dla starszych wersji: {legacy.name}")
     print(f"\nGotowe: {out}  ({out.stat().st_size / 1e6:.1f} MB)")
 
 
