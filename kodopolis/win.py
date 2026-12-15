@@ -16,7 +16,7 @@ import webbrowser
 from ctypes import wintypes
 from typing import Optional
 
-from . import __version__
+from . import __version__, selfupdate
 from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, Settings, bounding_box, data_dir,
                    labels, monitor_choices, pick_monitors)
 from .i18n import LANGUAGES, get_language, set_language, t
@@ -339,8 +339,9 @@ class WindowsApp:
                  enabled=lambda _i: autostart_available()),
             choices(t("menu.language"), "language", LANGUAGES),
             Menu.SEPARATOR,
-            Item(lambda _i: (t("menu.download_update", version=core.update_release.version) if core.update_release
-                             else t("menu.check_updates")), self.update_clicked),
+            Item(lambda _i: (core.update_status or
+                             (selfupdate.t("install_version", version=core.update_release.version)
+                              if core.update_release else t("menu.check_updates"))), self.update_clicked),
             Item(t("menu.about", version=__version__), lambda: webbrowser.open(REPO_URL)),
             Item(t("menu.quit"), self.quit),
         )
@@ -349,7 +350,7 @@ class WindowsApp:
 
     def update_clicked(self) -> None:
         if self.core.update_release:
-            webbrowser.open(self.core.update_release.download_url)
+            self.core.install_update(webbrowser.open, self.quit)  # quit() kończy proces z dowolnego wątku
         else:
             self.core.check_updates(manual=True)
 

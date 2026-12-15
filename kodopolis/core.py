@@ -17,10 +17,10 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import urlparse
 
-from . import APP_NAME, REPO, __version__, updates
+from . import APP_NAME, REPO, __version__, selfupdate, updates
 from .analyze import analyze_repo
 from .github import GitHubError, list_repos
-from .i18n import DEFAULT_LANGUAGE, LANGUAGES, set_language, t
+from .i18n import DEFAULT_LANGUAGE, LANGUAGES, get_language, set_language, t
 from .layout import build_city
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -186,6 +186,8 @@ class Core:
         self.update_notice: Optional[tuple[str, str]] = None  # (tytuł, treść)
         self._update_announced = ""
         self._stop_updates = threading.Event()
+        self.update_status = ""  # postęp aktualizacji jednym kliknięciem (pusty, gdy nic się nie dzieje)
+        selfupdate.language = get_language
 
     # ---------- zmiany ----------
 
@@ -357,6 +359,25 @@ class Core:
             self._changed()
 
         updates.check_in_background(REPO, APP_NAME, __version__, done)
+
+    def install_update(self, open_url: Callable[[str], None], quit_app: Callable[[], None]) -> None:
+        """Pobiera nową wersję, podmienia aplikację i uruchamia ją ponownie (bez możliwości: przeglądarka).
+
+        quit_app jest wołane z wątku aktualizacji: interfejs sam przenosi zamknięcie do swojego wątku.
+        """
+        if not self.update_release:
+            return
+
+        def status(text: str) -> None:
+            self.update_status = text
+            self._changed()
+
+        def failed(text: str) -> None:
+            self.update_status = ""
+            self.update_notice = ("Kodopolis", text)
+            self._changed()
+
+        selfupdate.update_or_open(self.update_release, open_url, status, quit_app, on_failed=failed)
 
     def start_update_checks(self, every: float = 24 * 60 * 60) -> None:
         """Kodopolis działa w tle całymi dniami: sprawdza przy starcie i raz na dobę."""

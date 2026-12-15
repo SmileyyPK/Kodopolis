@@ -23,7 +23,7 @@ from Foundation import NSURL, NSMakeRect, NSNotificationCenter, NSObject, NSTime
 from Quartz import CGWindowLevelForKey, kCGDesktopWindowLevelKey
 from WebKit import WKWebView, WKWebViewConfiguration
 
-from . import __version__
+from . import __version__, selfupdate
 from .core import (FPS, HEIGHTS, REPO_LIMITS, SPEEDS, STYLES, Core, Monitor, labels, monitor_choices,
                    pick_monitors)
 from .i18n import LANGUAGES, t
@@ -240,8 +240,10 @@ class AppDelegate(NSObject):
         self.item(m, t("menu.login_mac"), "toggleLogin:", state=login_enabled())
         self.choices(m, t("menu.language"), "language", LANGUAGES)
         m.addItem_(NSMenuItem.separatorItem())
-        if self.core.update_release:
-            self.item(m, t("menu.download_update", version=self.core.update_release.version), "downloadUpdate:")
+        if self.core.update_status:
+            self.item(m, self.core.update_status, "downloadUpdate:")
+        elif self.core.update_release:
+            self.item(m, selfupdate.t("install_version", version=self.core.update_release.version), "downloadUpdate:")
         else:
             self.item(m, t("menu.check_updates"), "checkUpdates:")
         self.item(m, t("menu.about", version=__version__), "openRepo:")
@@ -334,8 +336,9 @@ class AppDelegate(NSObject):
         self.core.check_updates(manual=True)
 
     def downloadUpdate_(self, _sender):
-        if self.core.update_release:
-            NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(self.core.update_release.download_url))
+        self.core.install_update(
+            lambda url: NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(url)),
+            lambda: self.performSelectorOnMainThread_withObject_waitUntilDone_("quit:", None, False))
 
     @objc.python_method
     def show_update_notice(self, title: str, text: str) -> None:
